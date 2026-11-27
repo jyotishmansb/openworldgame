@@ -6,12 +6,114 @@ import { showToast, setNews, spawnComicPopup } from '../ui/Notifications.js';
 import { makeSignSprite } from '../utils/Textures.js';
 import { acquireCashNoteMesh, spawnBurst } from '../systems/Pools.js';
 import { createHumanRig } from '../entities/HumanRig.js';
+import { clearWantedStars, withdrawAllPolice } from '../police/WantedSystem.js';
+import { ui } from '../ui/DOM.js';
 import { engine, state } from '../core/State.js';
+
+export function getStreetBribeCost() {
+    return state.stars === 1 ? 500 : (state.stars === 2 ? 1500 : 0);
+}
+
+export function tryStreetPoliceBribe() {
+    if (state.mode !== 'PLAYING' || !state.player) return false;
+    if (state.stars !== 1 && state.stars !== 2) return false;
+    if (state.pendingPoliceClear) return false;
+
+    const p = state.player;
+    const px = p.vehicle ? p.vehicle.x : p.x;
+    const pz = p.vehicle ? p.vehicle.z : p.z;
+
+    let nearestCop = null;
+    let bestD = Infinity;
+    const activeCops = [];
+    for (let i = 0; i < state.npcs.length; i++) {
+        const n = state.npcs[i];
+        if (n.role === 'cop' && n.state !== 'DOWN' && n.state !== 'DEPARTING' && n.friendlyTimer <= 0) {
+            activeCops.push(n);
+            const d = dist2D(px, pz, n.x, n.z);
+            if (d < bestD) { bestD = d; nearestCop = n; }
+        }
+    }
+    if (!nearestCop || bestD > 10.5) return false;
+
+    const fee = getStreetBribeCost();
+    if (state.cash < fee) {
+        sfx.denied();
+        showToast(`❌ Need ₹${fee.toLocaleString()} to bribe the police!`, '#f87171');
+        return true;
+    }
+
+    state.cash -= fee;
+    state.stats.bribesPaid++;
+    sfx.bribeSuccess();
+    spawnBurst(px, 1.5, pz, '#4ade80', 14, 9, 0.55);
+
+    if (state.stars === 1) {
+        nearestCop.state = 'DEPARTING';
+        nearestCop.departTimer = 8.0;
+        nearestCop.friendlyTimer = 10.0;
+        nearestCop.bribed = true;
+        spawnComicPopup(nearestCop.x, 2.7, nearestCop.z, '🤝 CHAI-PAANI ACCEPTED!', '#4ade80');
+        clearWantedStars();
+        showToast(`💸 Officer Bribed (-₹${fee.toLocaleString()})! Wanted Cleared!`, '#4ade80');
+        setNews('CORRUPTION WATCH: Constable accepts roadside chai-paani, looks the other way!');
+    } else {
+        for (const cop of activeCops) {
+            cop.state = 'DEPARTING';
+            cop.departTimer = 2.8;
+            cop.friendlyTimer = 10.0;
+            cop.bribed = true;
+        }
+        withdrawAllPolice(8.0);
+        state.pendingPoliceClear = true;
+        spawnComicPopup(nearestCop.x, 2.8, nearestCop.z, '🤝 TEAM SETTLED! LEAVING...', '#4ade80');
+        showToast(`💸 Police Team Paid Off (-₹${fee.toLocaleString()})! Clearing once they leave...`, '#4ade80');
+        setNews('POLICE UNION: 3-man patrol squad settles dispute on the spot!');
+    }
+    return true;
+}
+
+export function updateStreetPoliceBribe() {
+    if (!ui.policeBribePill) return;
+    if (state.mode !== 'PLAYING' || !state.player || (state.stars !== 1 && state.stars !== 2) || state.pendingPoliceClear) {
+        ui.policeBribePill.classList.remove('visible', 'insufficient');
+        return;
+    }
+    const p = state.player;
+    const px = p.vehicle ? p.vehicle.x : p.x;
+    const pz = p.vehicle ? p.vehicle.z : p.z;
+
+    let nearCop = false;
+    for (let i = 0; i < state.npcs.length; i++) {
+        const n = state.npcs[i];
+        if (n.role === 'cop' && n.state !== 'DOWN' && n.state !== 'DEPARTING' && n.friendlyTimer <= 0) {
+            if (dist2D(px, pz, n.x, n.z) <= 10.5) { nearCop = true; break; }
+        }
+    }
+    if (!nearCop) {
+        ui.policeBribePill.classList.remove('visible', 'insufficient');
+        return;
+    }
+    const fee = getStreetBribeCost();
+    const label = state.stars === 1 ? 'BRIBE POLICE' : 'BRIBE POLICE TEAM';
+    if (state.cash < fee) {
+        ui.policeBribePill.textContent = `❌ Need ₹${fee.toLocaleString()} to ${label}`;
+        ui.policeBribePill.classList.add('visible', 'insufficient');
+    } else {
+        ui.policeBribePill.textContent = `💸 [E] ${label} — ₹${fee.toLocaleString()}`;
+        ui.policeBribePill.classList.add('visible');
+        ui.policeBribePill.classList.remove('insufficient');
+    }
+}
 
 export function triggerBribe() {
     if (state.mode !== 'PLAYING') return;
     const p = state.player;
     if (!p || p.bribeCd > 0) return;
+    if (state.stars >= 3) {
+        showToast("🚫 Police won't take street bribes at 3★+! Reach Babu's or Neta's House!", '#f87171');
+        return;
+    }
     if (state.cash < COSTS.BRIBE) {
         showToast('Need ₹500 to toss a Cash Bribe!', '#f87171');
         return;

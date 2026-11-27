@@ -16,8 +16,39 @@ export function isPaperLeakActive() {
     return !!(state.paperLeak && state.paperLeak.active);
 }
 
+export function clearWantedStars() {
+    state.stars = 0;
+    state.heat = 0;
+    state.bustedMeter = 0;
+    state.pendingPoliceClear = false;
+    if (ui.bustedWarnPill) ui.bustedWarnPill.classList.remove('visible');
+    if (ui.policeBribePill) ui.policeBribePill.classList.remove('visible', 'insufficient');
+}
+
+export function withdrawAllPolice(duration = 12) {
+    if (state.npcs) {
+        for (const n of state.npcs) {
+            if (n.role === 'cop' && n.state !== 'DOWN') {
+                n.state = 'DEPARTING';
+                n.departTimer = duration;
+                n.friendlyTimer = duration;
+                n.bribed = true;
+            }
+        }
+    }
+    if (state.vehicles) {
+        for (const v of state.vehicles) {
+            if (v.isPolicePatrol) {
+                v.friendlyTimer = Math.max(v.friendlyTimer || 0, duration);
+                v.stunTimer = Math.max(v.stunTimer || 0, 2.5);
+            }
+        }
+    }
+}
+
 export function addHeat(amount) {
     if (amount > 0 && (isSandRunActive() || isPaperLeakActive())) return;
+    if (amount > 0) state.pendingPoliceClear = false;
     state.heat = clamp(state.heat + amount, 0, 100);
     const prev = state.stars;
     if (state.heat >= 78) state.stars = 4;
@@ -26,9 +57,15 @@ export function addHeat(amount) {
     else if (state.heat >= 10) state.stars = 1;
     else state.stars = 0;
     if (state.stars > state.stats.peakStars) state.stats.peakStars = state.stars;
-    if (state.stars > prev && state.stars >= 2) {
+    if (state.stars > prev) {
         sfx.whistle();
-        showToast(`★ ${state.stars}-STAR POLICE ALERT!`, '#f87171');
+        const alerts = {
+            1: '★ 1-STAR: Local Constable Alert! Bribe [E] nearby!',
+            2: '★★ 2-STAR: Police Team Deployed! Bribe All 3 [E]!',
+            3: "★★★ 3-STAR: Lathi Squad! Bribes Off — Reach Babu's House!",
+            4: "★★★★ 4-STAR: Armed Encounter Squad! Reach Neta's House!"
+        };
+        if (alerts[state.stars]) showToast(alerts[state.stars], state.stars >= 3 ? '#ef4444' : '#facc15');
     }
 }
 

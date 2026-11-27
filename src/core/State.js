@@ -59,6 +59,8 @@ export const state = {
     influence: 0,
     heat: 0,
     stars: 0,
+    pendingPoliceClear: false,
+    copSpawnCd: 0,
     shake: 0,
     newsTimer: 8,
     bustedMeter: 0,

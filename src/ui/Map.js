@@ -171,13 +171,24 @@ export function renderRadar(px, pz, pyaw) {
         let ox = toX(off.x) - cx, oy = toY(off.z) - cy;
         const od = Math.hypot(ox, oy);
         const maxR = cx - 9;
-        const fullStars = state.stars >= 4;
-        if (fullStars && od > maxR) { ox = (ox / od) * maxR; oy = (oy / od) * maxR; }
-        if (fullStars || od < cx - 5) {
-            const pulseR = fullStars ? (5.5 + Math.sin(state.time * 9) * 1.8) : 4.5;
+        const isEscapeTarget = (state.stars === 3 && off.key === 'babu') || (state.stars >= 4 && off.key === 'neta');
+        if (isEscapeTarget && od > maxR) { ox = (ox / od) * maxR; oy = (oy / od) * maxR; }
+        if (isEscapeTarget || od < cx - 5) {
+            if (isEscapeTarget) {
+                radarCtx.save();
+                radarCtx.strokeStyle = off.color;
+                radarCtx.lineWidth = 1.6;
+                radarCtx.setLineDash([4, 3]);
+                radarCtx.beginPath();
+                radarCtx.moveTo(cx, cy);
+                radarCtx.lineTo(cx + ox, cy + oy);
+                radarCtx.stroke();
+                radarCtx.restore();
+            }
+            const pulseR = isEscapeTarget ? (5.5 + Math.sin(state.time * 9) * 1.8) : 4.5;
             radarCtx.fillStyle = off.color;
             radarCtx.strokeStyle = '#ffffff';
-            radarCtx.lineWidth = fullStars ? 2.0 : 1.2;
+            radarCtx.lineWidth = isEscapeTarget ? 2.0 : 1.2;
             radarCtx.beginPath();
             radarCtx.arc(cx + ox, cy + oy, pulseR, 0, Math.PI * 2);
             radarCtx.fill();

@@ -14,6 +14,7 @@ import { updateKabzaMission } from '../missions/KabzaMission.js';
 import { updatePaperLeakMission } from '../missions/PaperLeakMission.js';
 import { updateChaiStalls } from '../world/ChaiStalls.js';
 import { updateDestructibleShops } from '../world/DestructibleShops.js';
+import { updateStreetPoliceBribe } from '../player/PlayerActions.js';
 import { updateBullets, updateBombs } from '../police/WeaponsSim.js';
 import { addHeat } from '../police/WantedSystem.js';
 import { updateTrafficAndPoliceVehicles, updateBarricades } from '../npc/Traffic.js';
@@ -30,6 +31,7 @@ export function updateSimulation(dt) {
     updateMouseAimAndVisuals(dt);
     updateSandMining(dt);
     updateBribeOffices(dt);
+    updateStreetPoliceBribe();
     updateKabzaMission(dt);
     updatePaperLeakMission(dt);
     updateChaiStalls(dt);

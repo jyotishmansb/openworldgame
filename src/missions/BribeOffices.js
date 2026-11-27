@@ -8,6 +8,7 @@ import { makeBillboardTexture, makeSignSprite, mountSignOnPole } from '../utils/
 import { spawnBurst } from '../systems/Pools.js';
 import { spawnVehicle } from '../entities/VehicleManager.js';
 import { spawnNpc } from '../npc/NPCManager.js';
+import { clearWantedStars, withdrawAllPolice } from '../police/WantedSystem.js';
 import { engine, state } from '../core/State.js';
 
 export function buildBribeOffices(city) {
@@ -225,9 +226,17 @@ export function tryOfficeBribe() {
 
     for (const off of state.bribeOffices) {
         if (dist2D(px, pz, off.x, off.z) < off.r) {
+            if (state.stars === 3 && off.key !== 'babu') {
+                showToast("📄 At 3★ Wanted, escape to Babu's House!", '#38bdf8');
+                return true;
+            }
+            if (state.stars >= 4 && off.key !== 'neta') {
+                showToast("🏛️ At 4★ Wanted, only Neta's House can save you!", '#4ade80');
+                return true;
+            }
             const fee = state.bribeOfficeFees[off.key];
-            if (off.key === 'babu' && off.stampingActive) {
-                showToast('📄 File already being stamped! Stay in the compound!', '#38bdf8');
+            if (off.stampingActive) {
+                showToast('📄 Protection sequence active! Stay inside the compound!', '#38bdf8');
                 return true;
             }
             if (state.cash < fee) {
@@ -243,32 +252,17 @@ export function tryOfficeBribe() {
             state.cash -= fee;
             state.stats.bribesPaid++;
             sfx.bribeSuccess();
+            off.stampingActive = true;
+            off.stampProgress = 0;
+            withdrawAllPolice(14.0);
 
             if (off.key === 'neta') {
-                state.stars = 0;
-                state.heat = 0;
-                state.bustedMeter = 0;
-                state.bribeOfficeFees.neta = Math.round(fee * 1.25);
-                spawnBurst(off.x, 1.5, off.z, '#22c55e', 20, 12, 0.7);
-                sfx.tenderWin();
-                spawnComicPopup(px, 3.2, pz, '🏛️ NETA BAILOUT! 0★', '#4ade80');
-                showToast(`🏛️ Neta Cleared All Stars! Next fee: ₹${state.bribeOfficeFees.neta.toLocaleString()}`, '#4ade80');
-                setNews('BREAKING: Charges mysteriously dropped after late-night meeting at Party HQ!');
-
-                for (let i = 0; i < 4; i++) {
-                    const pw = spawnNpc('ped', off.x + rand(-6, 6), off.z + rand(-4, 6));
-                    pw.friendlyTimer = 25;
-                }
-                for (const v of state.vehicles) {
-                    if (v.isPolicePatrol && dist2D(v.x, v.z, off.x, off.z) < 42) {
-                        v.stunTimer = 6.0;
-                        v.friendlyTimer = 12.0;
-                    }
-                }
+                off.stampDuration = 4.0;
+                showToast("🏛️ Inside Neta's Bungalow! Neta calling DIG — Police withdrawing...", '#4ade80');
+                setNews('BREAKING: Wanted fugitive spotted entering Neta Bungalow; police ordered to stand down!');
             } else {
-                off.stampingActive = true;
-                off.stampProgress = 0;
-                showToast('📄 File Submitted! Stay inside the compound for 6s while Babu stamps it!', '#38bdf8');
+                off.stampDuration = 6.0;
+                showToast("📄 File Submitted at Babu's House! Stay inside 6s while Police withdraw...", '#38bdf8');
                 setNews('SECRETARIAT ALERT: Fixer spotted rushing paperwork through Babu Desk #4!');
             }
             return true;
@@ -282,16 +276,16 @@ export function updateBribeOffices(dt) {
     if (!p) return;
     const px = p.vehicle ? p.vehicle.x : p.x;
     const pz = p.vehicle ? p.vehicle.z : p.z;
-    const showFullBeacons = state.stars >= 4;
 
     let activePrompt = '';
     let insufficient = false;
     let activeStampOff = null;
 
     for (const off of state.bribeOffices) {
+        const isTargetOffice = (state.stars === 3 && off.key === 'babu') || (state.stars >= 4 && off.key === 'neta');
         if (off.beacon) {
-            off.beacon.visible = showFullBeacons;
-            if (showFullBeacons) off.beacon.rotation.y += dt * 1.5;
+            off.beacon.visible = isTargetOffice;
+            if (isTargetOffice) off.beacon.rotation.y += dt * 1.5;
         }
         if (off.armPivot) {
             if (off.openTimer > 0) off.openTimer = Math.max(0, off.openTimer - dt);
@@ -309,28 +303,38 @@ export function updateBribeOffices(dt) {
                     off.stampingActive = false;
                     off.stampProgress = 0;
                     off.openTimer = 12.0;
-                    state.stars = 0;
-                    state.heat = 0;
-                    state.bustedMeter = 0;
-                    state.bribeOfficeFees.babu = Math.round(state.bribeOfficeFees.babu * 1.25);
+                    clearWantedStars();
+                    withdrawAllPolice(14.0);
+                    state.bribeOfficeFees[off.key] = Math.round(state.bribeOfficeFees[off.key] * 1.25);
                     sfx.tenderWin();
-                    spawnBurst(off.x, 1.5, off.z, '#38bdf8', 22, 12, 0.7);
-                    spawnComicPopup(px, 3.2, pz, '📄 FILE STAMPED! 0★', '#38bdf8');
-                    showToast(`📄 File Stamped! All Stars Cleared! Next fee: ₹${state.bribeOfficeFees.babu.toLocaleString()}`, '#38bdf8');
-                    setNews('BUREAUCRACY WINS: Red-tape stamp clears all criminal files after 6-second tea break!');
+                    if (off.key === 'neta') {
+                        spawnBurst(off.x, 1.5, off.z, '#22c55e', 22, 12, 0.7);
+                        spawnComicPopup(px, 3.2, pz, '🏛️ NETA BAILOUT! 0★', '#4ade80');
+                        showToast(`🏛️ Neta Cleared All Stars! Next fee: ₹${state.bribeOfficeFees.neta.toLocaleString()}`, '#4ade80');
+                        setNews('BREAKING: Charges mysteriously dropped after late-night meeting at Neta Bungalow!');
+                        for (let i = 0; i < 4; i++) {
+                            const pw = spawnNpc('ped', off.x + rand(-6, 6), off.z + rand(-4, 6));
+                            pw.friendlyTimer = 25;
+                        }
+                    } else {
+                        spawnBurst(off.x, 1.5, off.z, '#38bdf8', 22, 12, 0.7);
+                        spawnComicPopup(px, 3.2, pz, '📄 FILE STAMPED! 0★', '#38bdf8');
+                        showToast(`📄 Babu Stamped File! Wanted Cleared! Next fee: ₹${state.bribeOfficeFees.babu.toLocaleString()}`, '#38bdf8');
+                        setNews('BUREAUCRACY WINS: Red-tape stamp clears all criminal files!');
+                    }
                 }
             } else if (state.stars === 0) {
                 off.stampingActive = false;
                 off.stampProgress = 0;
             }
-        } else if (inside && state.stars > 0) {
+        } else if (inside && isTargetOffice) {
             const fee = state.bribeOfficeFees[off.key];
-            const label = off.key === 'neta' ? 'Bribe Neta' : 'Bribe Bureaucrat';
+            const label = off.key === 'neta' ? "Bribe Neta (Clear 4★)" : "Bribe Babu (Clear 3★)";
             if (state.cash < fee) {
-                activePrompt = `❌ Not Enough Cash for Bribe! (${label}: ₹${fee.toLocaleString()})`;
+                activePrompt = `❌ Not Enough Cash! (${label}: ₹${fee.toLocaleString()})`;
                 insufficient = true;
             } else {
-                activePrompt = `🏛️ Press [E] to ${label} - ₹${fee.toLocaleString()}`;
+                activePrompt = `🏛️ [E] ${label} — ₹${fee.toLocaleString()}`;
             }
         }
     }

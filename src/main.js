@@ -23,7 +23,7 @@ import {
     selectWeapon, performAttack, performKickAttack,
     startReload, performGunAttack, performBombAttack
 } from './player/PlayerCombat.js';
-import { triggerBribe, triggerHornOrBell } from './player/PlayerActions.js';
+import { triggerBribe, triggerHornOrBell, tryStreetPoliceBribe } from './player/PlayerActions.js';
 import { toggleFullMap, initMapListeners } from './ui/Map.js';
 import { updateSimulation } from './core/GameLoop.js';
 
@@ -123,7 +123,7 @@ window.addEventListener('keydown', (e) => {
         triggerBribe();
     } else if (e.code === 'KeyE') {
         if (!e.repeat) {
-            tryOfficeBribe() || tryStartKabza() || tryStartOrDeliverPaperLeak() || tryEatChaiSamosa();
+            tryStreetPoliceBribe() || tryOfficeBribe() || tryStartKabza() || tryStartOrDeliverPaperLeak() || tryEatChaiSamosa();
         }
     } else if (e.code === 'KeyH') {
         triggerHornOrBell();
@@ -331,6 +331,11 @@ ui.btnWeapon.addEventListener('click', () => {
 if (ui.bribeOfficePill) {
     ui.bribeOfficePill.addEventListener('click', () => {
         tryOfficeBribe();
+    });
+}
+if (ui.policeBribePill) {
+    ui.policeBribePill.addEventListener('click', () => {
+        tryStreetPoliceBribe();
     });
 }
 if (ui.kabzaPromptPill) {

@@ -13,6 +13,8 @@ export const ui = {
     bustedWarnPill: document.getElementById('bustedWarnPill'),
     sandPill: document.getElementById('sandPill'),
     bribeOfficePill: document.getElementById('bribeOfficePill'),
+    policeBribePill: document.getElementById('policeBribePill'),
+    wantedObj: document.getElementById('wantedObj'),
     copsPaidPill: document.getElementById('copsPaidPill'),
     mafiaCounterPill: document.getElementById('mafiaCounterPill'),
     kabzaPromptPill: document.getElementById('kabzaPromptPill'),

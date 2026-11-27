@@ -93,19 +93,20 @@ export function updateTrafficAndPoliceVehicles(dt, px, py, pz) {
             }
         } else if (v.driver === 'POLICE') {
             if (!jammed && v.stunTimer <= 0) {
-                let tx = px, tz = pz, spd = 25;
+                let tx = px, tz = pz, spd = state.stars >= 4 ? 29 : (state.stars === 3 ? 26 : 19);
                 if (v.friendlyTimer > 0) {
                     const foe = state.vehicles.find(o => o !== v && o.isPolicePatrol && o.friendlyTimer <= 0);
                     if (foe) { tx = foe.x; tz = foe.z; spd = 27; }
                     else { tx = px - Math.sin(p.yaw) * 14; tz = pz - Math.cos(p.yaw) * 14; spd = 12; }
-                } else if (p.inRally || state.stars === 0 || isSandRunActive()) {
+                } else if (p.inRally || state.stars <= 1 || isSandRunActive() || state.pendingPoliceClear) {
                     v.yaw += Math.sin(state.time * 2 + i) * 1.4 * dt;
                     tx = v.x + Math.sin(v.yaw) * 15; tz = v.z + Math.cos(v.yaw) * 15; spd = 10;
                 }
                 const dToTarget = dist2D(v.x, v.z, tx, tz);
-                if (!p.vehicle && v.friendlyTimer <= 0 && !p.inRally && dToTarget < 11) {
+                if (!p.vehicle && v.friendlyTimer <= 0 && !p.inRally && state.stars >= 3 && dToTarget < 11) {
                     spd = 0;
-                    if (Math.random() < dt * 0.45 && state.npcs.filter(n => n.role === 'cop' && n.state !== 'DOWN').length < 6) {
+                    const maxCops = state.stars >= 4 ? 7 : 5;
+                    if (Math.random() < dt * 0.45 && state.npcs.filter(n => n.role === 'cop' && n.state !== 'DOWN' && n.state !== 'DEPARTING').length < maxCops) {
                         spawnNpc('cop', v.x - Math.cos(v.yaw) * 3, v.z + Math.sin(v.yaw) * 3).state = 'FIGHT';
                     }
                 }

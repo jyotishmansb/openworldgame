@@ -37,6 +37,22 @@ export function syncHUD() {
         stars[i].classList.toggle('on', i < state.stars);
         stars[i].classList.toggle('alert', i < state.stars && state.stars >= 3);
     }
+    if (ui.wantedObj) {
+        const objs = {
+            1: 'BRIBE THE POLICE OFFICER',
+            2: 'BRIBE THE POLICE TEAM',
+            3: "REACH BABU'S HOUSE",
+            4: "REACH NETA'S HOUSE"
+        };
+        const txt = objs[state.stars] || '';
+        if (txt) {
+            ui.wantedObj.textContent = txt;
+            ui.wantedObj.classList.add('visible');
+            ui.wantedObj.classList.toggle('urgent', state.stars >= 3);
+        } else {
+            ui.wantedObj.classList.remove('visible', 'urgent');
+        }
+    }
 
     const hpPct = Math.round((p.hp / p.maxHp) * 100);
     ui.hpVal.textContent = `${hpPct}%`;
@@ -99,7 +115,7 @@ export function syncHUD() {
     }
 
     ui.cdBribe.style.width = `${(p.bribeCd / CDS.BRIBE) * 100}%`;
-    ui.btnBribe.classList.toggle('disabled', p.bribeCd > 0 || state.cash < COSTS.BRIBE);
+    ui.btnBribe.classList.toggle('disabled', p.bribeCd > 0 || state.cash < COSTS.BRIBE || state.stars >= 3);
     if (ui.cdFlare) ui.cdFlare.style.width = '0%';
 
     if (state.customWaypoint && dist2D(px, pz, state.customWaypoint.x, state.customWaypoint.z) < 12) {

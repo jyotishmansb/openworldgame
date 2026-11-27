@@ -1,13 +1,14 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.164.1/build/three.module.js';
-import { WORLD_HALF } from '../config/constants.js';
+import { WORLD_HALF, BABU_OFFICE_POS, PARTY_HQ_POS } from '../config/constants.js';
 import { clamp, lerp, dist2D, rand, pick, lerpAngle } from '../utils/Math.js';
 import { sfx } from '../systems/Audio.js';
 import { ui } from '../ui/DOM.js';
-import { spawnComicPopup } from '../ui/Notifications.js';
+import { showToast, spawnComicPopup } from '../ui/Notifications.js';
 import { acquireBulletMesh, spawnBurst } from '../systems/Pools.js';
 import { pointInsideBuilding, pushOutOfBuildings, sampleFlyoverSurface } from '../systems/Collision.js';
 import { resetHumanRigPose } from '../entities/HumanRig.js';
-import { addHeat, damagePlayer, damageVehicle, triggerRecovery } from '../police/WantedSystem.js';
+import { spawnNpc } from './NPCManager.js';
+import { addHeat, clearWantedStars, damagePlayer, damageVehicle, isSandRunActive, triggerRecovery } from '../police/WantedSystem.js';
 import { checkBrawlMissionComplete } from '../missions/MissionManager.js';
 import { engine, state } from '../core/State.js';
 
@@ -156,6 +157,52 @@ export function updateNpcs(dt, px, py, pz) {
     const { geos, mats, scene } = engine;
     const p = state.player;
     let copCloseForBust = false;
+
+    // Star-scaled police response manager (1★:1, 2★:3, 3★:5, 4★:7)
+    if (state.stars > 0 && !isSandRunActive() && !state.pendingPoliceClear && !p.inRally) {
+        state.copSpawnCd = Math.max(0, (state.copSpawnCd || 0) - dt);
+        if (state.copSpawnCd <= 0) {
+            state.copSpawnCd = 0.9;
+            const targetCops = state.stars === 1 ? 1 : (state.stars === 2 ? 3 : (state.stars === 3 ? 5 : 7));
+            let activeCops = 0;
+            for (let k = 0; k < state.npcs.length; k++) {
+                const c = state.npcs[k];
+                if (c.role === 'cop' && c.state !== 'DOWN' && c.state !== 'DEPARTING' && c.friendlyTimer <= 0 && dist2D(px, pz, c.x, c.z) < 90) {
+                    activeCops++;
+                }
+            }
+            if (activeCops < targetCops) {
+                const needed = Math.min(2, targetCops - activeCops);
+                for (let s = 0; s < needed; s++) {
+                    const ang = ((activeCops + s) / targetCops) * Math.PI * 2 + rand(-0.35, 0.35);
+                    const rad = rand(24, 38);
+                    const sx = clamp(px + Math.sin(ang) * rad, -WORLD_HALF + 14, WORLD_HALF - 14);
+                    const sz = clamp(pz + Math.cos(ang) * rad, -WORLD_HALF + 14, WORLD_HALF - 14);
+                    if (!pointInsideBuilding(sx, sz, 1.0)) {
+                        const cop = spawnNpc('cop', sx, sz);
+                        cop.state = 'FIGHT';
+                        cop.approachAngle = ang;
+                        activeCops++;
+                    }
+                }
+            }
+        }
+    }
+
+    if (state.pendingPoliceClear) {
+        let stillNear = false;
+        for (let k = 0; k < state.npcs.length; k++) {
+            const c = state.npcs[k];
+            if (c.role === 'cop' && c.state === 'DEPARTING' && c.bribed && dist2D(px, pz, c.x, c.z) < 26) {
+                stillNear = true;
+                break;
+            }
+        }
+        if (!stillNear) {
+            clearWantedStars();
+            showToast('🤝 Police Team Accepted Bribe & Left! Wanted Cleared!', '#4ade80');
+        }
+    }
 
     for (let i = state.npcs.length - 1; i >= 0; i--) {
         const n = state.npcs[i];
@@ -384,10 +431,26 @@ export function updateNpcs(dt, px, py, pz) {
                 n.yaw = lerpAngle(n.yaw, Math.atan2(px - n.x, pz - n.z), dt * 6);
                 n.duckTimer -= dt;
                 if (n.duckTimer <= 0 || (n.panicLevel >= 3 && Math.random() < dt * 0.5)) {
-                    n.state = 'FLEE';
-                    n.fleeAngle = Math.atan2(n.x - px, n.z - pz) + rand(-1.2, 1.2);
-                    n.rerouteTimer = rand(1.2, 2.2);
+                    if (n.role === 'cop' && n.coverReturnToFight && state.stars >= 4 && n.friendlyTimer <= 0) {
+                        n.coverReturnToFight = false;
+                        n.state = 'FIGHT';
+                    } else {
+                        n.state = 'FLEE';
+                        n.fleeAngle = Math.atan2(n.x - px, n.z - pz) + rand(-1.2, 1.2);
+                        n.rerouteTimer = rand(1.2, 2.2);
+                    }
                 }
+            }
+        } else if (n.state === 'DEPARTING') {
+            n.departTimer = (n.departTimer || 0) - dt;
+            const away = Math.atan2(n.x - px, n.z - pz);
+            n.yaw = lerpAngle(n.yaw, away, dt * 8);
+            const depSpd = chaseSpd * 0.9;
+            n.vx = Math.sin(n.yaw) * depSpd;
+            n.vz = Math.cos(n.yaw) * depSpd;
+            if (n.departTimer <= 0 || dToPlayer > 54) {
+                n.state = 'IDLE';
+                n.bribed = false;
             }
         } else if (n.state === 'FLEE') {
             n.rerouteTimer -= dt;
@@ -435,39 +498,90 @@ export function updateNpcs(dt, px, py, pz) {
                     }
                 }
             } else {
-                const ang = Math.atan2(px - n.x, pz - n.z);
+                // Coordinated pursuit: spread flanking angles & intercept escape routes at 3★/4★
+                let targetX = px, targetZ = pz;
+                if (n.role === 'cop' && state.stars >= 2 && dToPlayer > 6.5) {
+                    const spreadAng = n.approachAngle || 0;
+                    const flankR = state.stars >= 4 ? 7.5 : 4.2;
+                    targetX += Math.sin(spreadAng) * flankR;
+                    targetZ += Math.cos(spreadAng) * flankR;
+                    if (state.stars === 3) {
+                        const bAng = Math.atan2(BABU_OFFICE_POS.x - px, BABU_OFFICE_POS.z - pz);
+                        targetX += Math.sin(bAng) * 3.5;
+                        targetZ += Math.cos(bAng) * 3.5;
+                    } else if (state.stars >= 4) {
+                        const nAng = Math.atan2(PARTY_HQ_POS.x - px, PARTY_HQ_POS.z - pz);
+                        targetX += Math.sin(nAng) * 3.5;
+                        targetZ += Math.cos(nAng) * 3.5;
+                    }
+                }
+                const ang = Math.atan2(targetX - n.x, targetZ - n.z);
                 n.yaw = lerpAngle(n.yaw, ang, dt * 7.5);
+                const effChaseSpd = n.role === 'cop' && state.stars >= 3 ? chaseSpd * 1.12 : chaseSpd;
 
                 if (!p.vehicle) {
-                    n.combatStance = (n.combatStance || 0) + dt * (n.combatCircleDir || 1) * 1.6;
-                    const idealDist = n.combatDistance || 3.0;
-
-                    if (dToPlayer > idealDist + 0.6) {
-                        n.vx = Math.sin(n.yaw) * chaseSpd;
-                        n.vz = Math.cos(n.yaw) * chaseSpd;
-                    } else if (dToPlayer < idealDist - 0.6) {
-                        n.vx = -Math.sin(n.yaw) * (chaseSpd * 0.6);
-                        n.vz = -Math.cos(n.yaw) * (chaseSpd * 0.6);
-                    } else {
+                    // 4★ armed police firefight on foot with cover & strafing
+                    if (n.role === 'cop' && state.stars >= 4 && dToPlayer >= 6.5 && dToPlayer <= 28.0) {
                         const sideYaw = n.yaw + (Math.PI / 2) * (n.combatCircleDir || 1);
-                        n.vx = Math.sin(sideYaw) * (chaseSpd * 0.75);
-                        n.vz = Math.cos(sideYaw) * (chaseSpd * 0.75);
-
-                        if (Math.random() < dt * 0.4) n.combatCircleDir = -(n.combatCircleDir || 1);
-                        if (Math.random() < dt * 0.5 && n.blockTimer <= 0) {
-                            n.isBlocking = true;
-                            n.blockTimer = rand(0.5, 1.2);
+                        n.vx = Math.sin(sideYaw) * (effChaseSpd * 0.55) + Math.sin(n.yaw) * (dToPlayer > 14 ? effChaseSpd * 0.45 : 0);
+                        n.vz = Math.cos(sideYaw) * (effChaseSpd * 0.55) + Math.cos(n.yaw) * (dToPlayer > 14 ? effChaseSpd * 0.45 : 0);
+                        if (Math.random() < dt * 0.5) n.combatCircleDir = -(n.combatCircleDir || 1);
+                        if (Math.random() < dt * 0.18 && !isMidTier) {
+                            const cov = findNearestCoverSpot(n.x, n.z, px, pz, 12);
+                            if (cov) {
+                                n.state = 'COVER';
+                                n.coverX = cov.x; n.coverZ = cov.z;
+                                n.duckTimer = rand(1.1, 1.8);
+                                n.coverReturnToFight = true;
+                            }
                         }
-                    }
+                        if (n.attackCd <= 0) {
+                            n.attackCd = rand(1.1, 1.9);
+                            n.attackAnim = 0.25;
+                            sfx.gunshot();
+                            const aimAng = Math.atan2(px - n.x, pz - n.z) + rand(-0.07, 0.07);
+                            spawnBurst(n.x + Math.sin(aimAng) * 0.8, n.y + 1.4, n.z + Math.cos(aimAng) * 0.8, '#fde047', 5, 7, 0.18);
+                            const cbMesh = acquireBulletMesh();
+                            cbMesh.scale.set(1, 1, 1.5);
+                            cbMesh.position.set(n.x, n.y + 1.4, n.z);
+                            const bSpd = 115;
+                            state.bullets.push({
+                                mesh: cbMesh,
+                                x: n.x, y: n.y + 1.4, z: n.z,
+                                vx: Math.sin(aimAng) * bSpd, vy: 0, vz: Math.cos(aimAng) * bSpd,
+                                life: 0.38, isCop: true
+                            });
+                        }
+                    } else {
+                        n.combatStance = (n.combatStance || 0) + dt * (n.combatCircleDir || 1) * 1.6;
+                        const idealDist = n.combatDistance || 3.0;
 
-                    if (dToPlayer < 3.5 && n.attackCd <= 0 && !n.isBlocking) {
-                        n.attackCd = rand(1.1, 1.8);
-                        n.attackAnim = 0.28;
-                        n.attackType = Math.random() > 0.4 ? 'punch' : (Math.random() > 0.5 ? 'kick' : 'heavy_hook');
+                        if (dToPlayer > idealDist + 0.6) {
+                            n.vx = Math.sin(n.yaw) * effChaseSpd;
+                            n.vz = Math.cos(n.yaw) * effChaseSpd;
+                        } else if (dToPlayer < idealDist - 0.6) {
+                            n.vx = -Math.sin(n.yaw) * (effChaseSpd * 0.6);
+                            n.vz = -Math.cos(n.yaw) * (effChaseSpd * 0.6);
+                        } else {
+                            const sideYaw = n.yaw + (Math.PI / 2) * (n.combatCircleDir || 1);
+                            n.vx = Math.sin(sideYaw) * (effChaseSpd * 0.75);
+                            n.vz = Math.cos(sideYaw) * (effChaseSpd * 0.75);
 
-                        sfx.swing(false);
+                            if (Math.random() < dt * 0.4) n.combatCircleDir = -(n.combatCircleDir || 1);
+                            if (Math.random() < dt * 0.5 && n.blockTimer <= 0) {
+                                n.isBlocking = true;
+                                n.blockTimer = rand(0.5, 1.2);
+                            }
+                        }
 
-                        n.vx += Math.sin(n.yaw) * 4.0;
+                        if (dToPlayer < 3.5 && n.attackCd <= 0 && !n.isBlocking) {
+                            n.attackCd = rand(1.0, 1.7);
+                            n.attackAnim = 0.28;
+                            n.attackType = Math.random() > 0.4 ? 'punch' : (Math.random() > 0.5 ? 'kick' : 'heavy_hook');
+
+                            sfx.swing(false);
+
+                            n.vx += Math.sin(n.yaw) * 4.0;
                         n.vz += Math.cos(n.yaw) * 4.0;
 
                         setTimeout(() => {
@@ -516,6 +630,7 @@ export function updateNpcs(dt, px, py, pz) {
                             copCloseForBust = true;
                         }
                     }
+                    }
                 } else {
                     if (dToPlayer >= 4.0 && dToPlayer <= 24.0) {
                         n.vx = Math.sin(n.yaw) * (chaseSpd * 0.35);
@@ -525,7 +640,7 @@ export function updateNpcs(dt, px, py, pz) {
                             n.attackCd = rand(1.3, 2.2);
                             n.attackAnim = 0.3;
 
-                            if (n.role === 'cop' && state.stars >= 2) {
+                            if (n.role === 'cop' && state.stars >= 4) {
                                 sfx.gunshot();
                                 spawnBurst(n.x + Math.sin(n.yaw) * 0.8, n.y + 1.4, n.z + Math.cos(n.yaw) * 0.8, '#fde047', 6, 8, 0.2);
                                 spawnComicPopup(n.x, 2.8, n.z, pick(['🚓 POLICE FIRING!', '🔫 THAM JAO!']), '#38bdf8');
