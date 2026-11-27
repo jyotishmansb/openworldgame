@@ -1,0 +1,460 @@
+import { clamp } from './utils/Math.js';
+import { sfx } from './systems/Audio.js';
+import { ui, webglCanvas } from './ui/DOM.js';
+import { showToast, setNews } from './ui/Notifications.js';
+import { initThree } from './core/Scene.js';
+import {
+    engine, keys, joy, camOrbit, mouseNdc, aimState,
+    _cashNotePool, _particlePool, state
+} from './core/State.js';
+import { setTipperCrashHandler, setShopImpactHandler } from './systems/Collision.js';
+import { spillSandCargo, triggerHydraulicSandDump } from './missions/SandMining.js';
+import { tryOfficeBribe } from './missions/BribeOffices.js';
+import { startKabzaMission, tryStartKabza } from './missions/KabzaMission.js';
+import { tryStartOrDeliverPaperLeak } from './missions/PaperLeakMission.js';
+import { tryEatChaiSamosa } from './world/ChaiStalls.js';
+import { handleShopVehicleImpact } from './world/DestructibleShops.js';
+import { createPlayerEntity } from './entities/HumanRig.js';
+import { spawnVehicle, handleEnterExitVehicle } from './entities/VehicleManager.js';
+import { buildMetropolis } from './world/World.js';
+import { spawnInitialTrafficAndCrowd } from './world/Population.js';
+import { assignNextMission } from './missions/MissionManager.js';
+import {
+    selectWeapon, performAttack, performKickAttack,
+    startReload, performGunAttack, performBombAttack
+} from './player/PlayerCombat.js';
+import { triggerBribe, triggerHornOrBell } from './player/PlayerActions.js';
+import { toggleFullMap, initMapListeners } from './ui/Map.js';
+import { updateSimulation } from './core/GameLoop.js';
+
+setTipperCrashHandler(spillSandCargo);
+setShopImpactHandler(handleShopVehicleImpact);
+
+export function clearEntities() {
+    const { scene } = engine;
+    const clearList = (arr) => { arr.forEach(e => scene.remove(e.root || e.group || e.mesh || (e.rig && e.rig.root))); arr.length = 0; };
+    if (state.player) {
+        if (state.player.rig.root.parent) state.player.rig.root.parent.remove(state.player.rig.root);
+        state.player = null;
+    }
+    clearList(state.vehicles);
+    clearList(state.npcs);
+    clearList(state.bandhFlares);
+    state.cashNotes.forEach(n => { n.mesh.visible = false; _cashNotePool.push(n.mesh); });
+    state.cashNotes.length = 0;
+    clearList(state.cashPickups);
+    state.particles.forEach(pt => { pt.mesh.visible = false; _particlePool.push(pt.mesh); });
+    state.particles.length = 0;
+    clearList(state.sandHazards);
+}
+
+export function startNewCampaign() {
+    const { scene } = engine;
+    sfx.unlock();
+    clearEntities();
+    state.mode = 'PLAYING';
+    state.freeRoam = false;
+    state.won = false;
+    state.cash = 3000;
+    state.influence = 0;
+    state.heat = 0;
+    state.stars = 0;
+    state.bustedMeter = 0;
+    state.bribeOfficeFees = { neta: 25000, babu: 12000 };
+    if (state.destroyedShopIds) state.destroyedShopIds.clear();
+    state.kabza = null;
+    if (ui.kabzaHud) ui.kabzaHud.classList.remove('visible');
+    if (ui.kabzaResultModal) ui.kabzaResultModal.classList.remove('visible');
+    state.missionIdx = 0;
+    state.mission = null;
+    state.stats = {
+        vehiclesStolen: 0,
+        peopleBeaten: 0,
+        cashCollected: 3000,
+        bribesPaid: 0,
+        tendersFixed: 0,
+        peakStars: 0,
+        stuntsLanded: 0,
+        timesHospitalized: 0,
+        timesWasted: 0,
+        timesBusted: 0
+    };
+
+    if (!scene.getObjectByName('CITY_WORLD')) {
+        buildMetropolis();
+    }
+
+    const p = createPlayerEntity(0, 20);
+    state.player = p;
+
+    spawnInitialTrafficAndCrowd();
+
+    const vipSuv = spawnVehicle('suv', 0, 20, Math.PI, false, '#ffffff');
+    vipSuv.driver = 'PLAYER';
+    p.vehicle = vipSuv;
+    p.x = vipSuv.x;
+    p.y = vipSuv.y;
+    p.z = vipSuv.z;
+    p.yaw = vipSuv.yaw;
+    p.rig.root.visible = false;
+
+    ui.startModal.classList.add('hidden');
+    ui.helpModal.classList.add('hidden');
+    ui.victoryModal.classList.add('hidden');
+    ui.hud.classList.add('visible');
+
+    sfx.doorHijack();
+    showToast('🚙 Started in flashing White VIP SUV! Press [F] to swap rides!', '#facc15');
+    setNews('ELECTION SEASON OPENS: Fixer takes to the streets in flashing White VIP SUV!');
+
+    assignNextMission();
+}
+
+// --- Keyboard Controls ---
+window.addEventListener('keydown', (e) => {
+    keys[e.code] = true;
+
+    if (e.code === 'KeyF') {
+        handleEnterExitVehicle();
+    } else if (e.code === 'Space') {
+        e.preventDefault();
+        triggerBribe();
+    } else if (e.code === 'KeyB') {
+        triggerBribe();
+    } else if (e.code === 'KeyE') {
+        if (!e.repeat) {
+            tryOfficeBribe() || tryStartKabza() || tryStartOrDeliverPaperLeak() || tryEatChaiSamosa();
+        }
+    } else if (e.code === 'KeyH') {
+        triggerHornOrBell();
+    } else if (e.code === 'KeyC') {
+        state.camMode = (state.camMode + 1) % 3;
+        const names = ['3D Chase Cam', 'Close Action Cam', 'High-Angle Isometric GTA Cam'];
+        showToast(`📷 ${names[state.camMode]}`, '#38bdf8');
+    } else if (e.code === 'Digit1') {
+        selectWeapon(1);
+    } else if (e.code === 'Digit2') {
+        selectWeapon(2);
+    } else if (e.code === 'Digit3') {
+        selectWeapon(3);
+    } else if (e.code === 'Digit4') {
+        selectWeapon(4);
+    } else if (e.code === 'KeyJ') {
+        if (!e.repeat) performAttack();
+    } else if (e.code === 'KeyK') {
+        if (!e.repeat) performKickAttack();
+    } else if (e.code === 'KeyR') {
+        startReload();
+    } else if (e.code === 'KeyG') {
+        if (state.mode === 'PLAYING' && state.player && state.player.vehicle && state.player.vehicle.kind === 'tipper') {
+            if (!e.repeat) triggerHydraulicSandDump();
+        } else if (state.mode === 'PLAYING' && state.player && !state.player.vehicle && state.player.ammoBomb > 0) {
+            aimState.bombAiming = true;
+        }
+    } else if (e.code === 'KeyQ') {
+        if (state.player) {
+            selectWeapon((state.player.weapon % 4) + 1);
+        }
+    } else if (e.code === 'KeyM') {
+        if (!e.repeat) toggleFullMap();
+    } else if (e.code === 'Escape') {
+        if (state.mapOpen) {
+            toggleFullMap(false);
+        } else if (state.mode === 'PLAYING') {
+            state.mode = 'PAUSED';
+            ui.helpModal.classList.remove('hidden');
+        } else if (state.mode === 'PAUSED') {
+            state.mode = 'PLAYING';
+            ui.helpModal.classList.add('hidden');
+        }
+    }
+});
+
+window.addEventListener('keyup', (e) => {
+    keys[e.code] = false;
+    if (e.code === 'KeyG' && aimState.bombAiming) {
+        aimState.bombAiming = false;
+        if (state.mode === 'PLAYING' && state.player && !state.player.vehicle) {
+            const prevW = state.player.weapon;
+            state.player.weapon = 4;
+            performBombAttack();
+            state.player.weapon = prevW;
+            selectWeapon(prevW);
+        }
+    }
+});
+
+// --- Mouse Camera Orbit & Zoom + Melee / Bribe ---
+function updateMouseNdc(e) {
+    mouseNdc.x = (e.clientX / window.innerWidth) * 2 - 1;
+    mouseNdc.y = -(e.clientY / window.innerHeight) * 2 + 1;
+}
+
+webglCanvas.addEventListener('pointerdown', (e) => {
+    updateMouseNdc(e);
+    const p = state.player;
+    if (e.button === 0 && state.mode === 'PLAYING' && p && p.vehicle && p.vehicle.kind === 'tipper' && (p.weapon === 3 || p.weapon === 4)) {
+        if (p.weapon === 3) performGunAttack();
+        else performBombAttack();
+        return;
+    }
+    if (e.button === 0 || e.button === 1) {
+        camOrbit.dragging = true;
+        camOrbit.lastX = e.clientX;
+        camOrbit.lastY = e.clientY;
+        camOrbit.moved = 0;
+    } else if (e.button === 2) {
+        triggerBribe();
+    }
+});
+
+window.addEventListener('pointermove', (e) => {
+    if (state.player && state.player.vehicle && state.player.vehicle.kind === 'tipper') {
+        updateMouseNdc(e);
+    }
+    if (!camOrbit.dragging) return;
+    const dx = e.clientX - camOrbit.lastX;
+    const dy = e.clientY - camOrbit.lastY;
+    camOrbit.lastX = e.clientX;
+    camOrbit.lastY = e.clientY;
+    camOrbit.moved += Math.hypot(dx, dy);
+    camOrbit.yaw -= dx * 0.007;
+    camOrbit.pitch = clamp(camOrbit.pitch + dy * 0.005, -0.2, 0.85);
+});
+
+window.addEventListener('pointerup', (e) => {
+    aimState.holdingFire = false;
+    aimState.holdingBomb = false;
+    aimState.bombAiming = false;
+    if (camOrbit.dragging) {
+        if (camOrbit.moved < 6 && e.button === 0) {
+            if (state.mode === 'PLAYING' && state.player) {
+                performAttack();
+            }
+        }
+        camOrbit.dragging = false;
+    }
+});
+
+webglCanvas.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    if (e.shiftKey && state.player && !state.player.vehicle) {
+        const dir = e.deltaY > 0 ? 1 : -1;
+        const next = ((state.player.weapon - 1 + dir + 4) % 4) + 1;
+        selectWeapon(next);
+    } else {
+        camOrbit.zoom = clamp(camOrbit.zoom + e.deltaY * 0.001, 0.55, 2.2);
+    }
+}, { passive: false });
+
+webglCanvas.addEventListener('contextmenu', (e) => {
+    e.preventDefault();
+});
+
+// --- UI Buttons ---
+ui.playBtn.addEventListener('click', () => {
+    startNewCampaign();
+});
+
+ui.resumeBtn.addEventListener('click', () => {
+    state.mode = 'PLAYING';
+    ui.helpModal.classList.add('hidden');
+});
+
+ui.restartFromPauseBtn.addEventListener('click', () => {
+    startNewCampaign();
+});
+
+ui.freeRoamBtn.addEventListener('click', () => {
+    state.mode = 'PLAYING';
+    state.freeRoam = true;
+    ui.victoryModal.classList.add('hidden');
+    showToast('🌟 Free Roam Mode unlocked! Enjoy the chaos!', '#4ade80');
+});
+
+ui.newCampaignBtn.addEventListener('click', () => {
+    startNewCampaign();
+});
+
+if (ui.camBtn) {
+    ui.camBtn.addEventListener('click', () => {
+        state.camMode = (state.camMode + 1) % 3;
+        const names = ['3D Chase Cam', 'Close Action Cam', 'High-Angle Isometric GTA Cam'];
+        showToast(`📷 ${names[state.camMode]}`, '#38bdf8');
+    });
+}
+
+ui.helpBtn.addEventListener('click', () => {
+    if (state.mode === 'PLAYING') {
+        state.mode = 'PAUSED';
+        ui.helpModal.classList.remove('hidden');
+    } else if (state.mode === 'PAUSED') {
+        state.mode = 'PLAYING';
+        ui.helpModal.classList.add('hidden');
+    }
+});
+
+if (ui.muteBtn) {
+    ui.muteBtn.addEventListener('click', () => {
+        sfx.muted = !sfx.muted;
+        ui.muteBtn.textContent = sfx.muted ? '🔇' : '🔊';
+        showToast(sfx.muted ? 'Sound Muted' : 'Sound Enabled', '#cbd5e1');
+    });
+}
+
+ui.btnEnter.addEventListener('click', () => {
+    handleEnterExitVehicle();
+});
+
+ui.btnAttack.addEventListener('click', () => {
+    performAttack();
+});
+
+if (ui.enterPill) {
+    ui.enterPill.addEventListener('click', () => {
+        handleEnterExitVehicle();
+    });
+}
+
+if (ui.btnKick) {
+    ui.btnKick.addEventListener('click', () => {
+        performKickAttack();
+    });
+}
+
+ui.btnWeapon.addEventListener('click', () => {
+    if (state.player && !state.player.vehicle) {
+        selectWeapon((state.player.weapon % 4) + 1);
+    }
+});
+
+if (ui.bribeOfficePill) {
+    ui.bribeOfficePill.addEventListener('click', () => {
+        tryOfficeBribe();
+    });
+}
+if (ui.kabzaPromptPill) {
+    ui.kabzaPromptPill.addEventListener('click', () => {
+        tryStartKabza();
+    });
+}
+if (ui.paperPromptPill) {
+    ui.paperPromptPill.addEventListener('click', () => {
+        tryStartOrDeliverPaperLeak();
+    });
+}
+if (ui.chaiPromptPill) {
+    ui.chaiPromptPill.addEventListener('click', () => {
+        tryEatChaiSamosa();
+    });
+}
+if (ui.kabzaCloseBtn) {
+    ui.kabzaCloseBtn.addEventListener('click', () => {
+        ui.kabzaResultModal.classList.remove('visible');
+    });
+}
+if (ui.kabzaRetryBtn) {
+    ui.kabzaRetryBtn.addEventListener('click', () => {
+        ui.kabzaResultModal.classList.remove('visible');
+        if (state.lastKabzaPlot && !state.lastKabzaPlot.unlocked) {
+            startKabzaMission(state.lastKabzaPlot);
+        }
+    });
+}
+
+ui.btnBribe.addEventListener('click', () => {
+    triggerBribe();
+});
+
+ui.btnHorn.addEventListener('click', () => {
+    triggerHornOrBell();
+});
+
+// --- Touch Virtual Joystick ---
+if (ui.joyBtn) {
+    ui.joyBtn.addEventListener('click', () => {
+        const isVis = ui.touchJoyWrap.style.display === 'block';
+        ui.touchJoyWrap.style.display = isVis ? 'none' : 'block';
+    });
+}
+
+function handleJoyTouch(e) {
+    const rect = ui.joyBase.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    const touch = Array.from(e.touches).find(t => t.identifier === joy.id) || e.touches[0];
+    if (!touch) return;
+    const maxR = rect.width / 2;
+    let dx = touch.clientX - cx;
+    let dy = touch.clientY - cy;
+    const dist = Math.hypot(dx, dy);
+    if (dist > maxR) {
+        dx = (dx / dist) * maxR;
+        dy = (dy / dist) * maxR;
+    }
+    ui.joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+    joy.dx = dx / maxR;
+    joy.dy = dy / maxR;
+    joy.active = true;
+}
+
+if (ui.touchJoyWrap) {
+    ui.touchJoyWrap.addEventListener('touchstart', (e) => {
+        joy.id = e.changedTouches[0].identifier;
+        handleJoyTouch(e);
+    }, { passive: false });
+    window.addEventListener('touchmove', (e) => {
+        if (joy.active) handleJoyTouch(e);
+    }, { passive: false });
+    window.addEventListener('touchend', () => {
+        if (joy.active) {
+            joy.active = false;
+            joy.dx = 0; joy.dy = 0; joy.id = null;
+            ui.joyKnob.style.transform = 'translate(0px, 0px)';
+        }
+    });
+}
+
+// --- Window Blur Cleanup ---
+window.addEventListener('blur', () => {
+    aimState.holdingFire = false;
+    aimState.holdingBomb = false;
+    aimState.bombAiming = false;
+    for (const k in keys) keys[k] = false;
+    joy.active = false; joy.dx = 0; joy.dy = 0;
+    camOrbit.dragging = false;
+    if (state.player) state.player.isBlocking = false;
+});
+
+// --- Window Resize ---
+window.addEventListener('resize', () => {
+    const { renderer, camera } = engine;
+    if (!renderer || !camera) return;
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+});
+
+// --- Main Animation Loop ---
+let lastTime = performance.now();
+function animate(currentTime) {
+    requestAnimationFrame(animate);
+    const dt = Math.min(0.05, (currentTime - lastTime) / 1000);
+    lastTime = currentTime;
+
+    if (state.mode === 'PLAYING' || state.mode === 'RECOVERING') {
+        updateSimulation(dt);
+    }
+
+    engine.renderer.render(engine.scene, engine.camera);
+}
+
+// --- Engine Startup ---
+initThree();
+initMapListeners();
+buildMetropolis();
+engine.camera.position.set(0, 35, 65);
+engine.camera.lookAt(0, 0, 0);
+requestAnimationFrame(animate);
+

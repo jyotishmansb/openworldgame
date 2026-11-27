@@ -1,0 +1,115 @@
+import { RANKS, COSTS, CDS } from '../config/constants.js';
+import { dist2D } from '../utils/Math.js';
+import { ui } from './DOM.js';
+import { showToast } from './Notifications.js';
+import { renderRadar, clearCustomWaypoint } from './Map.js';
+import { state } from '../core/State.js';
+
+export function updateWeaponUI() {
+    const p = state.player;
+    if (!p || !ui.btnAttackLbl) return;
+    if (p.weapon === 1) {
+        ui.btnAttackLbl.textContent = '✊ Punch';
+        ui.btnAttackSub.textContent = p.vehicle ? 'Honk / Ram' : 'Fast Combo';
+        ui.btnWeaponLbl.textContent = '✊ Fists';
+    } else if (p.weapon === 2) {
+        ui.btnAttackLbl.textContent = '🏏 Whack';
+        ui.btnAttackSub.textContent = p.vehicle ? 'Honk / Ram' : 'Heavy Knockback';
+        ui.btnWeaponLbl.textContent = '🏏 Lathi';
+    } else if (p.weapon === 3) {
+        ui.btnAttackLbl.textContent = p.reloadTimer > 0 ? '🔄 Reload' : '🔫 Shoot';
+        ui.btnAttackSub.textContent = p.reloadTimer > 0 ? 'Reloading...' : `${p.magAmmo}/${p.ammoGun} [R]`;
+        ui.btnWeaponLbl.textContent = '🔫 Katta';
+    } else if (p.weapon === 4) {
+        ui.btnAttackLbl.textContent = '💣 Lob Bomb';
+        ui.btnAttackSub.textContent = `BOMBS: ${p.ammoBomb}`;
+        ui.btnWeaponLbl.textContent = '💣 Petrol Bomb';
+    }
+    ui.btnWeaponSub.textContent = '1-4 / Q to Swap';
+}
+
+export function syncHUD() {
+    const p = state.player;
+    ui.cashVal.textContent = `₹${Math.floor(state.cash).toLocaleString()}`;
+
+    const stars = ui.starsWrap.children;
+    for (let i = 0; i < 4; i++) {
+        stars[i].classList.toggle('on', i < state.stars);
+        stars[i].classList.toggle('alert', i < state.stars && state.stars >= 3);
+    }
+
+    const hpPct = Math.round((p.hp / p.maxHp) * 100);
+    ui.hpVal.textContent = `${hpPct}%`;
+    ui.hpFill.style.width = `${hpPct}%`;
+
+    if (p.aircraft) {
+        const a = p.aircraft;
+        if (ui.modeBadge) ui.modeBadge.textContent = `${a.spec.icon} ${a.spec.name} • ALT ${Math.max(0, Math.round(a.y - 1.6))}m`;
+        if (ui.speedBadge) ui.speedBadge.textContent = `${Math.round(a.speed * 3.6)} km/h`;
+        if (ui.vehHpBlock) ui.vehHpBlock.classList.remove('visible');
+        ui.btnEnterLbl.textContent = '🚶 Exit';
+        ui.btnAttack.classList.add('disabled');
+        if (ui.sandCargoBlock) ui.sandCargoBlock.classList.remove('visible');
+    } else if (p.vehicle) {
+        const v = p.vehicle;
+        if (ui.modeBadge) ui.modeBadge.textContent = `${v.spec.icon} ${v.spec.name}`;
+        if (ui.speedBadge) ui.speedBadge.textContent = `${Math.round(Math.hypot(v.vx, v.vz) * 3.2)} km/h`;
+        if (ui.vehHpBlock) {
+            ui.vehHpBlock.classList.add('visible');
+            const vp = Math.round((v.hp / v.maxHp) * 100);
+            ui.vehHpVal.textContent = `${vp}%`;
+            ui.vehHpFill.style.width = `${vp}%`;
+        }
+        ui.btnEnterLbl.textContent = '🚶 Exit';
+        ui.btnAttack.classList.remove('disabled');
+        if (ui.sandCargoBlock) {
+            const showCargo = v.kind === 'tipper';
+            ui.sandCargoBlock.classList.toggle('visible', showCargo);
+            if (showCargo) {
+                const pct = Math.round(v.sandLoad || 0);
+                ui.sandCargoVal.textContent = `${pct}%`;
+                ui.sandCargoFill.style.width = `${pct}%`;
+            }
+        }
+    } else {
+        const wNames = ['', '✊ Bare Fists', '🏏 Bamboo Lathi', '🔫 Desi Katta', '💣 Petrol Bomb'];
+        const wStr = wNames[p.weapon] || '✊ Bare Fists';
+        if (ui.modeBadge) ui.modeBadge.textContent = `🚶 On Foot • ${wStr}`;
+        if (ui.speedBadge) ui.speedBadge.textContent = `${Math.round(Math.hypot(p.vx, p.vz) * 2.5)} km/h`;
+        if (ui.vehHpBlock) ui.vehHpBlock.classList.remove('visible');
+        ui.btnEnterLbl.textContent = state.nearVeh ? '🚗 Steal' : '🚗 Enter';
+        ui.btnAttack.classList.remove('disabled');
+        if (ui.sandCargoBlock) ui.sandCargoBlock.classList.remove('visible');
+    }
+    updateWeaponUI();
+
+    if (ui.infVal && ui.infFill && ui.rankLbl) {
+        const infPct = Math.round(state.influence);
+        ui.infVal.textContent = `${infPct}%`;
+        ui.infFill.style.width = `${infPct}%`;
+        let rank = RANKS[0].label;
+        for (const r of RANKS) if (state.influence >= r.min) rank = r.label;
+        ui.rankLbl.textContent = state.freeRoam ? `${rank} (Free Roam)` : rank;
+    }
+
+    const px = p.vehicle ? p.vehicle.x : p.x;
+    const pz = p.vehicle ? p.vehicle.z : p.z;
+    if (state.mission && ui.pagerDist) {
+        ui.pagerDist.textContent = `${Math.round(dist2D(px, pz, state.mission.tx, state.mission.tz))}m`;
+    }
+
+    ui.cdBribe.style.width = `${(p.bribeCd / CDS.BRIBE) * 100}%`;
+    ui.btnBribe.classList.toggle('disabled', p.bribeCd > 0 || state.cash < COSTS.BRIBE);
+    if (ui.cdFlare) ui.cdFlare.style.width = '0%';
+
+    if (state.customWaypoint && dist2D(px, pz, state.customWaypoint.x, state.customWaypoint.z) < 12) {
+        showToast(`📍 Arrived at ${state.customWaypoint.label}!`, '#ec4899');
+        clearCustomWaypoint();
+    }
+    renderRadar(
+        p.aircraft ? p.aircraft.x : (p.vehicle ? p.vehicle.x : p.x),
+        p.aircraft ? p.aircraft.z : (p.vehicle ? p.vehicle.z : p.z),
+        p.aircraft ? p.aircraft.yaw : (p.vehicle ? p.vehicle.yaw : p.yaw)
+    );
+}
+

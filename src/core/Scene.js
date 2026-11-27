@@ -1,0 +1,173 @@
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.164.1/build/three.module.js';
+import { WORLD_HALF } from '../config/constants.js';
+import { engine, state } from './State.js';
+import { webglCanvas } from '../ui/DOM.js';
+import { makeGroundTexture, makeHazardTexture, makeTruckBackTexture } from '../utils/Textures.js';
+
+export function initThree() {
+    const renderer = new THREE.WebGLRenderer({ canvas: webglCanvas, antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color('#38bdf8');
+    scene.fog = new THREE.FogExp2('#93c5fd', 0.0014);
+
+    const camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerHeight, 0.4, 1900);
+
+    const hemi = new THREE.HemisphereLight('#fff4de', '#475569', 0.98);
+    scene.add(hemi);
+
+    const sunLight = new THREE.DirectionalLight('#ffd7a0', 2.38);
+    sunLight.position.set(65, 92, 52);
+    sunLight.castShadow = true;
+    sunLight.shadow.mapSize.width = 1024;
+    sunLight.shadow.mapSize.height = 1024;
+    sunLight.shadow.camera.near = 10;
+    sunLight.shadow.camera.far = 180;
+    const d = 52;
+    sunLight.shadow.camera.left = -d;
+    sunLight.shadow.camera.right = d;
+    sunLight.shadow.camera.top = d;
+    sunLight.shadow.camera.bottom = -d;
+    sunLight.shadow.bias = -0.0005;
+    scene.add(sunLight);
+    scene.add(sunLight.target);
+
+    const geos = {
+        wheel: new THREE.CylinderGeometry(0.52, 0.52, 0.38, 12),
+        bigWheel: new THREE.CylinderGeometry(0.84, 0.84, 0.58, 12),
+        thinWheel: new THREE.TorusGeometry(0.45, 0.08, 6, 14),
+        bikeWheel: new THREE.CylinderGeometry(0.42, 0.42, 0.22, 12),
+        cone: new THREE.ConeGeometry(0.38, 0.95, 8),
+        note: new THREE.BoxGeometry(0.6, 0.14, 0.35),
+        particle: new THREE.BoxGeometry(0.42, 0.42, 0.42),
+        bullet: new THREE.CylinderGeometry(0.06, 0.06, 1.2, 5),
+        bomb: new THREE.SphereGeometry(0.36, 10, 10),
+        barrel: new THREE.CylinderGeometry(0.65, 0.65, 1.5, 12)
+    };
+    geos.wheel.rotateZ(Math.PI / 2);
+    geos.bigWheel.rotateZ(Math.PI / 2);
+    geos.thinWheel.rotateY(Math.PI / 2);
+    geos.bikeWheel.rotateZ(Math.PI / 2);
+    geos.bullet.rotateX(Math.PI / 2);
+
+    const hazardTex = makeHazardTexture();
+    const truckBackTex = makeTruckBackTexture();
+
+    const mats = {
+        tire: new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.9 }),
+        chrome: new THREE.MeshStandardMaterial({ color: '#cbd5e1', metalness: 0.7, roughness: 0.25 }),
+        glass: new THREE.MeshStandardMaterial({ color: '#0f172a', roughness: 0.1, metalness: 0.72 }),
+        winGlass: new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.15, metalness: 0.55, emissive: '#fef3c7', emissiveIntensity: 0.16 }),
+        concrete: new THREE.MeshStandardMaterial({ color: '#94a3b8', roughness: 0.92 }),
+        darkConc: new THREE.MeshStandardMaterial({ color: '#64748b', roughness: 0.95 }),
+        hazard: new THREE.MeshStandardMaterial({ map: hazardTex, roughness: 0.7 }),
+        rebar: new THREE.MeshStandardMaterial({ color: '#7c2d12', metalness: 0.5, roughness: 0.7 }),
+        wood: new THREE.MeshStandardMaterial({ color: '#b45309', roughness: 0.85 }),
+        bamboo: new THREE.MeshStandardMaterial({ color: '#d97706', roughness: 0.65 }),
+        cone: new THREE.MeshStandardMaterial({ color: '#f97316', roughness: 0.55 }),
+        pole: new THREE.MeshStandardMaterial({ color: '#334155', metalness: 0.5, roughness: 0.5 }),
+        cash: new THREE.MeshStandardMaterial({ color: '#22c55e', emissive: '#15803d', emissiveIntensity: 0.5 }),
+        gold: new THREE.MeshStandardMaterial({ color: '#facc15', emissive: '#ca8a04', emissiveIntensity: 0.45 }),
+        headlight: new THREE.MeshStandardMaterial({ color: '#fef08a', emissive: '#facc15', emissiveIntensity: 1.4 }),
+        redGlow: new THREE.MeshStandardMaterial({ color: '#ef4444', emissive: '#ef4444', emissiveIntensity: 1.8 }),
+        amberGlow: new THREE.MeshStandardMaterial({ color: '#f59e0b', emissive: '#f59e0b', emissiveIntensity: 1.6 }),
+        blueGlow: new THREE.MeshStandardMaterial({ color: '#3b82f6', emissive: '#3b82f6', emissiveIntensity: 1.8 }),
+        greenGlow: new THREE.MeshStandardMaterial({ color: '#22c55e', emissive: '#22c55e', emissiveIntensity: 1.3 }),
+        skin: new THREE.MeshStandardMaterial({ color: '#c68642', roughness: 0.72 }),
+        hitFlash: new THREE.MeshBasicMaterial({ color: '#ffffff' }),
+        bullet: new THREE.MeshBasicMaterial({ color: '#fef08a' }),
+        fire: new THREE.MeshBasicMaterial({ color: '#ff6600', transparent: true, opacity: 0.88 }),
+        smoke: new THREE.MeshBasicMaterial({ color: '#1e293b', transparent: true, opacity: 0.65 }),
+        fuel: new THREE.MeshStandardMaterial({ color: '#dc2626', roughness: 0.35, metalness: 0.2 }),
+        barrel: new THREE.MeshStandardMaterial({ color: '#dc2626', roughness: 0.35, metalness: 0.2 }),
+        leather: new THREE.MeshStandardMaterial({ color: '#3e2723', roughness: 0.6 })
+    };
+
+    const groundTex = makeGroundTexture();
+    const cityGroundW = 288.5 * 2;
+    const ground = new THREE.Mesh(
+        new THREE.PlaneGeometry(cityGroundW, WORLD_HALF * 2 + 80),
+        new THREE.MeshLambertMaterial({ map: groundTex })
+    );
+    ground.rotation.x = -Math.PI / 2;
+    ground.position.x = 0;
+    ground.receiveShadow = true;
+    scene.add(ground);
+
+    const beaconGeo = new THREE.CylinderGeometry(1.3, 2.7, 72, 16, 1, true);
+    const beaconMat = new THREE.MeshBasicMaterial({
+        color: '#facc15', transparent: true, opacity: 0.34, side: THREE.DoubleSide, depthWrite: false
+    });
+    state.beacon = new THREE.Mesh(beaconGeo, beaconMat);
+    state.beacon.position.y = 36;
+    state.beacon.visible = false;
+    scene.add(state.beacon);
+
+    state.waypointBeacon = new THREE.Mesh(
+        beaconGeo,
+        new THREE.MeshBasicMaterial({ color: '#ec4899', transparent: true, opacity: 0.36, side: THREE.DoubleSide, depthWrite: false })
+    );
+    state.waypointBeacon.position.y = 36;
+    state.waypointBeacon.visible = false;
+    scene.add(state.waypointBeacon);
+
+    const aimReticleGroup = new THREE.Group();
+    const aimReticleRing = new THREE.Mesh(
+        new THREE.RingGeometry(0.42, 0.58, 28),
+        new THREE.MeshBasicMaterial({ color: '#facc15', side: THREE.DoubleSide, transparent: true, opacity: 0.85, depthWrite: false })
+    );
+    aimReticleRing.rotation.x = -Math.PI / 2;
+    const aimReticleDot = new THREE.Mesh(
+        new THREE.CircleGeometry(0.14, 16),
+        new THREE.MeshBasicMaterial({ color: '#fef08a', side: THREE.DoubleSide, transparent: true, opacity: 0.9, depthWrite: false })
+    );
+    aimReticleDot.rotation.x = -Math.PI / 2;
+    aimReticleGroup.add(aimReticleRing, aimReticleDot);
+    aimReticleGroup.visible = false;
+    scene.add(aimReticleGroup);
+
+    const laserGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(0, 0, 1)]);
+    const aimLaserLine = new THREE.Line(
+        laserGeo,
+        new THREE.LineBasicMaterial({ color: '#facc15', transparent: true, opacity: 0.32, depthWrite: false })
+    );
+    aimLaserLine.frustumCulled = false;
+    aimLaserLine.visible = false;
+    scene.add(aimLaserLine);
+
+    const arcPts = [];
+    for (let i = 0; i <= 20; i++) arcPts.push(new THREE.Vector3());
+    const bombArcLine = new THREE.Line(
+        new THREE.BufferGeometry().setFromPoints(arcPts),
+        new THREE.LineBasicMaterial({ color: '#fb923c', transparent: true, opacity: 0.85, depthWrite: false })
+    );
+    bombArcLine.frustumCulled = false;
+    bombArcLine.visible = false;
+    scene.add(bombArcLine);
+
+    const bombLandingRing = new THREE.Mesh(
+        new THREE.RingGeometry(0.85, 1.15, 28),
+        new THREE.MeshBasicMaterial({ color: '#ef4444', side: THREE.DoubleSide, transparent: true, opacity: 0.78, depthWrite: false })
+    );
+    bombLandingRing.rotation.x = -Math.PI / 2;
+    bombLandingRing.visible = false;
+    scene.add(bombLandingRing);
+
+    const muzzleFlashMesh = new THREE.Mesh(
+        new THREE.SphereGeometry(0.24, 8, 8),
+        new THREE.MeshBasicMaterial({ color: '#fef08a', transparent: true, opacity: 0.92 })
+    );
+    muzzleFlashMesh.visible = false;
+    scene.add(muzzleFlashMesh);
+
+    Object.assign(engine, {
+        renderer, scene, camera, sunLight, geos, mats, truckBackTex,
+        aimReticleGroup, aimReticleRing, aimReticleDot, aimLaserLine,
+        bombArcLine, bombLandingRing, muzzleFlashMesh
+    });
+}
+

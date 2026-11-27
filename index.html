@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>Tender Raj: Grand Theft Fixer</title>
+    <link rel="stylesheet" href="./src/styles/main.css" />
+</head>
+
+<body>
+    <div id="viewport">
+        <canvas id="webglCanvas"></canvas>
+        <div id="comicLayer"></div>
+        <div id="toastFeed"></div>
+
+        <!-- DRAMATIC GTA WASTED / BUSTED RECOVERY OVERLAY -->
+        <div id="recoveryBanner">
+            <div class="recovery-strip" id="recoveryStrip">
+                <h1 class="recovery-title" id="recoveryTitle">HOSPITALIZED</h1>
+                <p class="recovery-sub" id="recoverySub">Discharged from Civil Hospital (-₹400 medical fee)</p>
+            </div>
+        </div>
+
+        <!-- IN-GAME HUD -->
+        <div id="fullMapOverlay">
+            <div class="full-map-card">
+                <div class="full-map-header">
+                    <div>
+                        <div class="full-map-title">🗺️ DALAL RAJ — CITY GPS &amp; WAYPOINT MAP</div>
+                        <div id="fullMapStatus" style="font-size:11px;color:#94a3b8;font-weight:700;">Click or tap
+                            anywhere on the map to set a GPS waypoint</div>
+                    </div>
+                    <div class="full-map-actions">
+                        <button class="map-btn" id="mapZoomInBtn" title="Zoom In">➕</button>
+                        <button class="map-btn" id="mapZoomOutBtn" title="Zoom Out">➖</button>
+                        <button class="map-btn" id="mapZoomResetBtn" title="Reset View">⟲ Fit</button>
+                        <button class="map-btn clear" id="clearWaypointBtn">🗑️ Clear Waypoint</button>
+                        <button class="map-btn close" id="closeMapBtn">✕ Close [ESC]</button>
+                    </div>
+                </div>
+                <div class="full-map-body">
+                    <canvas id="fullMapCanvas" width="640" height="640"></canvas>
+                    <div class="full-map-legend">
+                        <div class="legend-h">MAP LEGEND</div>
+                        <div class="legend-row"><span class="leg-dot"
+                                style="background:#ffffff;border-color:#0f172a;"></span> Player Position &amp; Heading
+                        </div>
+                        <div class="legend-row"><span class="leg-dot" style="background:#ec4899;"></span> Custom GPS
+                            Waypoint</div>
+                        <div class="legend-row"><span class="leg-dot"
+                                style="background:#facc15;border-color:#ca8a04;"></span> Active Tender / Mission</div>
+                        <div class="legend-row"><span class="leg-dot" style="background:#22c55e;"></span> Neta Office
+                            (Instant Bailout)</div>
+                        <div class="legend-row"><span class="leg-dot" style="background:#38bdf8;"></span> Babu
+                            Secretariat (6s Stamp)</div>
+                        <div class="legend-row"><span class="leg-dot" style="background:#a855f7;"></span> Paper Leak
+                            (Press / Coaching)</div>
+                        <div class="legend-row"><span class="leg-sq" style="background:#eab308;"></span> Vacant Kabza
+                            Plots / Dumpyard</div>
+                        <div class="legend-row"><span class="leg-sq" style="background:#f97316;"></span> Sand Ghat /
+                            Godown Drop-Off</div>
+                        <div class="legend-row"><span class="leg-dot" style="background:#16a34a;"></span> Repair Garages
+                            / Petrol Pumps</div>
+                        <div class="legend-row"><span class="leg-dot" style="background:#ef4444;"></span> Police / Rival
+                            Mafia Threats</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="kabzaResultModal">
+            <div class="kabza-modal-card">
+                <h2 id="kabzaResultTitle">LAND KABZA COMPLETE!</h2>
+                <p id="kabzaResultDesc">Illegal structure legalized overnight!</p>
+                <div class="kabza-modal-btns">
+                    <button class="kabza-btn primary" id="kabzaRetryBtn">🔄 Retry Land Kabza</button>
+                    <button class="kabza-btn secondary" id="kabzaCloseBtn">Continue</button>
+                </div>
+            </div>
+        </div>
+
+        <div id="hud">
+            <!-- TOP BAR -->
+            <div class="hud-top">
+                <!-- Top-Left: Quick Controls -->
+                <div class="hud-left">
+                    <div class="panel controls-hint">
+                        <b>WASD</b> Move/Drive • <b>F</b> Steal/Exit • <b>G</b> Dump Sand / Bomb • <b>B/Space</b>
+                        Bribe/Pass • <b>E</b> Interact • <b>M</b> Map • <b>H</b> Horn • <b>C</b> Cam
+                    </div>
+                </div>
+
+                <!-- Top-Center: Status Pills -->
+                <div class="hud-center">
+                    <div class="pill-row">
+                        <div class="status-pill" id="enterPill">Press [F] to Steal Vehicle</div>
+                        <div class="status-pill" id="stuntPill">🚀 FLYOVER RAMP JUMP!</div>
+                        <div class="status-pill" id="bustedWarnPill">🚨 COPS CLOSING IN — RUN OR BRIBE!</div>
+                        <div class="status-pill" id="sandPill">⛏️ SAND GHAT LOADING...</div>
+                        <div class="status-pill" id="bribeOfficePill">🏛️ Press [E] to Bribe</div>
+                        <div class="status-pill" id="copsPaidPill">🤝 COPS PAID OFF — WATCH FOR RIVAL MAFIA</div>
+                        <div class="status-pill" id="mafiaCounterPill">🔫 Mafia Pursuers Remaining: 0</div>
+                        <div class="status-pill" id="kabzaPromptPill">🏚️ VACANT PLOT! [E] / Tap to Start LAND KABZA
+                        </div>
+                        <div class="status-pill" id="paperPromptPill">📄 PAPER LEAK! [E] / Tap</div>
+                        <div class="status-pill" id="chaiPromptPill">☕ [E] Chai & Samosa — ₹50 (+25 HP)</div>
+                    </div>
+                    <div id="paperHud">
+                        <div class="kabza-row"><span style="color:#e9d5ff;" id="paperObjLbl">📄 DELIVER THE
+                                PAPERS</span><span id="paperTimerLbl">03:00</span></div>
+                        <div class="kabza-row" style="font-size:10px;color:#cbd5e1;"><span id="paperDestLbl">Coaching
+                                Centre (Main Gate)</span><span id="paperDistLbl">--m</span></div>
+                        <div class="kabza-row" style="margin-top:2px;"><span>📺 Media Attention</span><span
+                                id="paperMediaLvl" style="color:#4ade80;">LOW</span></div>
+                        <div class="kabza-track" style="margin-bottom:2px;">
+                            <div id="paperMediaFill"></div>
+                        </div>
+                    </div>
+                    <div id="paperPhoneCall">📞 <span id="paperPhoneTxt">Incoming Call...</span></div>
+                    <div id="kabzaHud">
+                        <div class="kabza-row"><span id="kabzaStageLbl">🏗️ LAND KABZA: Cleared Land</span><span
+                                id="kabzaTimerLbl">01:35</span></div>
+                        <div class="kabza-track">
+                            <div id="kabzaProgFill"></div>
+                        </div>
+                        <div class="kabza-row"><span style="color:#86efac;">🏠 Structure Health</span><span
+                                id="kabzaEnemiesLbl" style="color:#fca5a5;">Enemies: 0</span></div>
+                        <div class="kabza-track" style="margin-bottom:2px;">
+                            <div id="kabzaHpFill"></div>
+                        </div>
+                    </div>
+                    <div id="stampProgressWrap">
+                        <div id="stampProgressLbl"><span id="stampProgressTxt">📄 File Getting Stamped...</span><span
+                                id="stampProgressPct">0%</span></div>
+                        <div id="stampProgressTrack">
+                            <div id="stampProgressFill"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Top-Right: Utility Buttons + GTA Cash/Stars/Health -->
+                <div class="hud-right">
+                    <div class="util-row">
+                        <button class="util-btn" id="helpBtn" title="Guide & Restart">❓</button>
+                    </div>
+
+                    <div class="panel gta-stats">
+                        <div class="cash-stars">
+                            <div class="cash-val" id="cashVal">₹3,000</div>
+                            <div class="stars-wrap" id="starsWrap" title="Wanted Level">
+                                <span class="star">★</span>
+                                <span class="star">★</span>
+                                <span class="star">★</span>
+                                <span class="star">★</span>
+                            </div>
+                        </div>
+
+                        <div class="bar-block">
+                            <div class="bar-lbl"><span>Health</span><span id="hpVal">100%</span></div>
+                            <div class="bar-track">
+                                <div class="bar-fill" id="hpFill"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- BOTTOM BAR: Circular GTA Radar Minimap + Action Buttons -->
+            <div class="hud-bottom">
+                <div class="radar-area">
+                    <div id="radarWrap" title="Click / Tap or [M] to Expand Map">
+                        <canvas id="radarCanvas" width="164" height="164"></canvas>
+                        <div class="radar-north">N</div>
+                    </div>
+                    <div id="touchJoyWrap">
+                        <div id="joyBase">
+                            <div id="joyKnob"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="actions-bar">
+                    <button class="act-btn enter" id="btnEnter">
+                        <span class="act-k">F</span>
+                        <div class="act-t"><span class="act-n" id="btnEnterLbl">🚗 Hijack</span><span
+                                class="act-s">Enter / Exit</span></div>
+                    </button>
+                    <button class="act-btn attack" id="btnAttack">
+                        <span class="act-k">J / LMB</span>
+                        <div class="act-t"><span class="act-n" id="btnAttackLbl">✊ Punch</span><span class="act-s"
+                                id="btnAttackSub">Combos</span></div>
+                    </button>
+                    <button class="act-btn kick" id="btnKick">
+                        <span class="act-k">K</span>
+                        <div class="act-t"><span class="act-n" id="btnKickLbl">🦵 Kick</span><span class="act-s">Front /
+                                Dropkick</span></div>
+                    </button>
+                    <button class="act-btn" id="btnWeapon">
+                        <span class="act-k">1 - 4</span>
+                        <div class="act-t"><span class="act-n" id="btnWeaponLbl">🏏 Weapon</span><span class="act-s"
+                                id="btnWeaponSub">Fists/Lathi/Gun/Bomb</span></div>
+                    </button>
+                    <button class="act-btn bribe" id="btnBribe">
+                        <div class="act-cd" id="cdBribe"></div>
+                        <span class="act-k">SPACE / B</span>
+                        <div class="act-t"><span class="act-n">💸 Bribe</span><span class="act-s">₹500
+                                Cop/Cart/Ad</span>
+                        </div>
+                    </button>
+                    <button class="act-btn horn" id="btnHorn">
+                        <span class="act-k">H</span>
+                        <div class="act-t"><span class="act-n">📯 Horn</span><span class="act-s">Bell / Siren</span>
+                        </div>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- START SCREEN MODAL -->
+        <div class="modal-bg" id="startModal">
+            <div class="modal-card">
+                <div class="tag-pill">3D Open-World GTA Satire</div>
+                <h1 class="hero-title">TENDER RAJ:<br />GRAND THEFT FIXER</h1>
+                <p class="hero-sub">Walk the chaotic streets in your white kurta, beat rival syndicate goons with fists
+                    or a bamboo lathi, hijack <b>ANY</b> passing vehicle—from bicycles and motorbikes to decorated
+                    trucks &amp; JCB bulldozers—and win the Municipal Election!</p>
+
+                <div class="feat-grid">
+                    <div class="feat-box">
+                        <div class="feat-h">🚗 Full GTA Vehicle Theft</div>
+                        <div class="feat-b">Press <b>F</b> to steal parked or moving <b>VIP SUVs, Motorbikes, Bicycles,
+                                Cargo Trucks, Autos, Cars, JCBs &amp; Police Jeeps</b>—yanking NPC drivers right onto
+                            the asphalt!</div>
+                    </div>
+                    <div class="feat-box">
+                        <div class="feat-h">🚗 Vehicular Mayhem &amp; Run-Overs</div>
+                        <div class="feat-b">Run over jaywalkers and rival syndicate thugs at full speed to send them
+                            flying into the air! Angry citizens shout hilarious curses and fight back with sticks &amp;
+                            brickbats!</div>
+                    </div>
+                    <div class="feat-box">
+                        <div class="feat-h">🥊 Fists, Lathi, Gun &amp; Petrol Bombs</div>
+                        <div class="feat-b">Cycle weapons (<b>1-4</b>): throw punch combos (<b>1</b>), crack skulls with
+                            bamboo lathis (<b>2</b>), blast bullets with the <b>Desi Katta Pistol (3)</b>, or lob fiery
+                            <b>Petrol Bombs (4)</b>!
+                        </div>
+                    </div>
+                    <div class="feat-box">
+                        <div class="feat-h">💸 Bribe, Bandh &amp; 10x10 Expanded City</div>
+                        <div class="feat-b">Explore the massive 620×620 metropolis: <b>Vidhan Bhavan, Metro Station,
+                                Cricket Stadium, Old Bazaar, Container Yard, Waterfront Ghat &amp; Gas Station</b>!
+                        </div>
+                    </div>
+                    <div class="feat-box">
+                        <div class="feat-h">🏛️ Win the Election</div>
+                        <div class="feat-b">Complete cycling <b>Pager Tenders</b> across 5 Flyovers to reach <b>100%
+                                Municipal Influence</b>, then conquer the 4-Star Grand Finale!</div>
+                    </div>
+                </div>
+
+                <div class="keys-strip">
+                    <span><b>WASD</b> Walk / Drive</span>
+                    <span><b>SHIFT</b> VIP Boost / Sprint</span>
+                    <span><b>F</b> Steal / Swap Ride</span>
+                    <span><b>LMB / J</b> Attack / Shoot / Bomb</span>
+                    <span><b>1-4 / Q</b> Select Weapon</span>
+                    <span><b>SPACE / B</b> ₹500 Bribe</span>
+                    <span><b>E</b> Interact / Bribe</span>
+                    <span><b>H</b> Horn / Siren / Bell</span>
+                    <span><b>C</b> Camera Mode</span>
+                </div>
+
+                <button class="cta" id="playBtn">PLAY TENDER RAJ</button>
+            </div>
+        </div>
+
+        <!-- HELP / PAUSE MODAL -->
+        <div class="modal-bg hidden" id="helpModal">
+            <div class="modal-card" style="max-width:560px;">
+                <h2 style="margin:0 0 8px; font-weight:900;">Grand Theft Fixer — Field Manual</h2>
+                <div class="feat-grid" style="grid-template-columns:1fr 1fr;">
+                    <div class="feat-box">
+                        <div class="feat-h">🏍️ Bikes &amp; Bicycles</div>
+                        <div class="feat-b">Your fixer sits visibly on motorbikes (leans on turns) and bicycles (pedals
+                            legs + rings bell on <b>H</b>).</div>
+                    </div>
+                    <div class="feat-box">
+                        <div class="feat-h">🚛 Cargo Trucks &amp; JCBs</div>
+                        <div class="feat-b">Heavy Indian trucks ("HORN OK PLEASE") and JCBs smash barricades and flip
+                            pursuing police jeeps!</div>
+                    </div>
+                    <div class="feat-box">
+                        <div class="feat-h">🏥 Hospital &amp; Bail</div>
+                        <div class="feat-b">If you get knocked out or busted, you keep your campaign progress and
+                            respawn for a small hospital/bail fee.</div>
+                    </div>
+                    <div class="feat-box">
+                        <div class="feat-h">📷 Orbit &amp; Zoom</div>
+                        <div class="feat-b">Drag mouse to orbit camera, scroll wheel to zoom, or press <b>C</b> to
+                            switch between Chase, Action &amp; GTA Isometric view.</div>
+                    </div>
+                </div>
+                <div style="display:flex; justify-content:center; gap:10px; flex-wrap:wrap;">
+                    <button class="cta" id="resumeBtn">RESUME</button>
+                    <button class="cta alt" id="restartFromPauseBtn">NEW CAMPAIGN</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- VICTORY MODAL -->
+        <div class="modal-bg hidden" id="victoryModal">
+            <div class="modal-card" style="max-width:580px;">
+                <div class="tag-pill" style="background:#16a34a;">100% MUNICIPAL TAKEOVER</div>
+                <h1 class="hero-title" style="font-size:2.35rem;">SUPREME CONTRACTOR —<br />ELECTION WON!</h1>
+                <p class="hero-sub">Fireworks erupt over every half-built flyover! You've conquered the municipal
+                    elections through sheer audacity, bamboo lathis, and strategic ₹500 notes.</p>
+
+                <div class="stats-grid">
+                    <div class="stat-box">
+                        <div class="stat-n" id="stVehs">0</div>
+                        <div class="stat-l">Vehicles Stolen</div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="stat-n" id="stBeaten">0</div>
+                        <div class="stat-l">People Beaten</div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="stat-n" id="stCash">₹0</div>
+                        <div class="stat-l">Cash Collected</div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="stat-n" id="stBribes">0</div>
+                        <div class="stat-l">Bribes Paid</div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="stat-n" id="stTenders">0</div>
+                        <div class="stat-l">Tenders Fixed</div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="stat-n" id="stStars">0★</div>
+                        <div class="stat-l">Peak Wanted</div>
+                    </div>
+                </div>
+
+                <div style="display:flex; justify-content:center; gap:10px; flex-wrap:wrap;">
+                    <button class="cta" id="freeRoamBtn">KEEP PLAYING (FREE ROAM)</button>
+                    <button class="cta alt" id="newCampaignBtn">NEW CAMPAIGN</button>
+                </div>
+            </div>
+        </div>
+    </div>
+    <script type="module" src="./src/main.js"></script>
+</body>
+</html>
