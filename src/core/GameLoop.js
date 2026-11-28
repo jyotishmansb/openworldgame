@@ -1,9 +1,9 @@
-import { COSTS, IDLE_NEWS } from '../config/constants.js';
+import { COSTS, IDLE_NEWS, RIVER_WATER_Y } from '../config/constants.js';
 import { lerp, dist2D, pick } from '../utils/Math.js';
 import { sfx } from '../systems/Audio.js';
 import { ui } from '../ui/DOM.js';
 import { showToast, setNews } from '../ui/Notifications.js';
-import { updateParticles } from '../systems/Pools.js';
+import { spawnBurst, updateParticles } from '../systems/Pools.js';
 import { updatePlayerFlying, updateAllAircraft } from '../entities/Aircraft.js';
 import { updatePlayerOnFoot } from '../player/PlayerMovement.js';
 import { updatePlayerDriving } from '../player/PlayerDriving.js';
@@ -17,7 +17,7 @@ import { updateDestructibleShops } from '../world/DestructibleShops.js';
 import { updateHaftaVasuli } from '../missions/HaftaVasuli.js';
 import { updateStreetPoliceBribe } from '../player/PlayerActions.js';
 import { updateBullets, updateBombs } from '../police/WeaponsSim.js';
-import { addHeat } from '../police/WantedSystem.js';
+import { addHeat, triggerRecovery } from '../police/WantedSystem.js';
 import { updateTrafficAndPoliceVehicles, updateBarricades } from '../npc/Traffic.js';
 import { updateNpcs } from '../npc/NPCBehavior.js';
 import { updateCashNotes, updateCashPickups } from '../npc/NPCManager.js';
@@ -132,6 +132,23 @@ export function updateSimulation(dt) {
         }
     }
     if (ui.rallyPill) ui.rallyPill.classList.remove('visible');
+
+    // Gradual health loss only when player is deep in sea/river water (not near the shore)
+    if (state.mode === 'PLAYING' && !p.aircraft && py <= RIVER_WATER_Y - 0.55 && (px > 294 || px < -294)) {
+        const drainRate = p.vehicle ? 3.5 : 4.5;
+        p.hp = Math.max(0, p.hp - drainRate * dt);
+        p._waterWarnCd = Math.max(0, (p._waterWarnCd || 0) - dt);
+        if (Math.random() < dt * 7) {
+            spawnBurst(px, RIVER_WATER_Y + 0.25, pz, '#7dd3fc', 2, 3.2, 0.35);
+        }
+        if (p._waterWarnCd <= 0) {
+            p._waterWarnCd = 2.6;
+            showToast('🌊 Deep Sea Water! Health draining — get back to shore!', '#38bdf8');
+        }
+        if (p.hp <= 0) {
+            triggerRecovery('WASTED');
+        }
+    }
 
     for (const v of state.vendors) {
         if (v.knockedTimer > 0) {
