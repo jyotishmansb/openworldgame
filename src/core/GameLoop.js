@@ -14,6 +14,7 @@ import { updateKabzaMission } from '../missions/KabzaMission.js';
 import { updatePaperLeakMission } from '../missions/PaperLeakMission.js';
 import { updateChaiStalls } from '../world/ChaiStalls.js';
 import { updateDestructibleShops } from '../world/DestructibleShops.js';
+import { updateHaftaVasuli } from '../missions/HaftaVasuli.js';
 import { updateStreetPoliceBribe } from '../player/PlayerActions.js';
 import { updateBullets, updateBombs } from '../police/WeaponsSim.js';
 import { addHeat } from '../police/WantedSystem.js';
@@ -36,6 +37,7 @@ export function updateSimulation(dt) {
     updatePaperLeakMission(dt);
     updateChaiStalls(dt);
     updateDestructibleShops(dt);
+    updateHaftaVasuli(dt);
     for (const tr of state.swayingTrees) {
         tr.group.rotation.z = Math.sin(state.time * 1.45 + tr.phase) * 0.035;
         tr.group.rotation.x = Math.cos(state.time * 1.15 + tr.phase) * 0.025;

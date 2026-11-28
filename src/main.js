@@ -13,6 +13,7 @@ import { tryOfficeBribe } from './missions/BribeOffices.js';
 import { startKabzaMission, tryStartKabza } from './missions/KabzaMission.js';
 import { tryStartOrDeliverPaperLeak } from './missions/PaperLeakMission.js';
 import { tryEatChaiSamosa } from './world/ChaiStalls.js';
+import { tryCollectHafta, loadHaftaProgress, resetHaftaProgress } from './missions/HaftaVasuli.js';
 import { handleShopVehicleImpact } from './world/DestructibleShops.js';
 import { createPlayerEntity } from './entities/HumanRig.js';
 import { spawnVehicle, handleEnterExitVehicle } from './entities/VehicleManager.js';
@@ -62,6 +63,7 @@ export function startNewCampaign() {
     state.bustedMeter = 0;
     state.bribeOfficeFees = { neta: 25000, babu: 12000 };
     if (state.destroyedShopIds) state.destroyedShopIds.clear();
+    resetHaftaProgress();
     state.kabza = null;
     if (ui.kabzaHud) ui.kabzaHud.classList.remove('visible');
     if (ui.kabzaResultModal) ui.kabzaResultModal.classList.remove('visible');
@@ -123,8 +125,10 @@ window.addEventListener('keydown', (e) => {
         triggerBribe();
     } else if (e.code === 'KeyE') {
         if (!e.repeat) {
-            tryStreetPoliceBribe() || tryOfficeBribe() || tryStartKabza() || tryStartOrDeliverPaperLeak() || tryEatChaiSamosa();
+            tryStreetPoliceBribe() || tryOfficeBribe() || tryStartKabza() || tryStartOrDeliverPaperLeak() || tryEatChaiSamosa() || tryCollectHafta();
         }
+    } else if (e.code === 'KeyV') {
+        if (!e.repeat) tryCollectHafta();
     } else if (e.code === 'KeyH') {
         triggerHornOrBell();
     } else if (e.code === 'KeyC') {
@@ -353,6 +357,12 @@ if (ui.chaiPromptPill) {
         tryEatChaiSamosa();
     });
 }
+if (ui.haftaPromptPill) {
+    ui.haftaPromptPill.addEventListener('click', () => {
+        tryCollectHafta();
+    });
+}
+loadHaftaProgress();
 if (ui.kabzaCloseBtn) {
     ui.kabzaCloseBtn.addEventListener('click', () => {
         ui.kabzaResultModal.classList.remove('visible');

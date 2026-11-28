@@ -85,6 +85,12 @@ export const state = {
     destructibleShops: [],
     shopDebris: [],
     destroyedShopIds: new Set(),
+    hafta: {
+        week: 1,
+        weekTimer: 0,
+        paidShopIds: new Set(),
+        closedShopIds: new Set()
+    },
     explodingBarrels: [],
     sandZones: [],
     checkpoints: [],

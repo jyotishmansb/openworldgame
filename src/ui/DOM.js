@@ -31,6 +31,8 @@ export const ui = {
     kabzaCloseBtn: document.getElementById('kabzaCloseBtn'),
     paperPromptPill: document.getElementById('paperPromptPill'),
     chaiPromptPill: document.getElementById('chaiPromptPill'),
+    haftaPromptPill: document.getElementById('haftaPromptPill'),
+    haftaDialogue: document.getElementById('haftaDialogue'),
     paperHud: document.getElementById('paperHud'),
     paperObjLbl: document.getElementById('paperObjLbl'),
     paperTimerLbl: document.getElementById('paperTimerLbl'),

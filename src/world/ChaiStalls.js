@@ -137,6 +137,7 @@ export function buildChaiStall(parent, x, z, rotY = 0) {
         x, z, rotY,
         hw: 1.15, hd: 0.7,
         group: g,
+        keeperRig,
         parts: {
             counter,
             roof: canopy,

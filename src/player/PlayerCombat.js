@@ -9,6 +9,7 @@ import { sampleFlyoverSurface } from '../systems/Collision.js';
 import { addHeat, isPaperLeakActive, knockBarricade } from '../police/WantedSystem.js';
 import { hitNpc, alertNpcsToGunfire } from '../npc/NPCBehavior.js';
 import { triggerHornOrBell } from './PlayerActions.js';
+import { hitHaftaShopAt } from '../missions/HaftaVasuli.js';
 import { engine, keys, aimRaycaster, aimPlane, aimHitVec, mouseNdc, aimState, state } from '../core/State.js';
 
 export function selectWeapon(slot) {
@@ -123,6 +124,9 @@ export function resolveCombatStrikeHit(strike) {
     }
 
     const isHeavyStrike = cfg.type.includes('heavy') || cfg.type === 'counter' || cfg.type === 'kick_roundhouse' || cfg.type === 'lathi_overhead';
+    if (hitHaftaShopAt(hitX, hitZ, cfg.reach, cfg.dmg, isHeavyStrike, p.yaw)) {
+        landed = true;
+    }
     const isLeftHand = cfg.type === 'punch_light_left' || cfg.type === 'punch_hook';
 
     if (landed) {

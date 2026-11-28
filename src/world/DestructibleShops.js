@@ -4,6 +4,7 @@ import { sfx } from '../systems/Audio.js';
 import { makeBillboardTexture } from '../utils/Textures.js';
 import { spawnBurst } from '../systems/Pools.js';
 import { showToast, spawnComicPopup } from '../ui/Notifications.js';
+import { createHumanRig } from '../entities/HumanRig.js';
 import { engine, state } from '../core/State.js';
 
 const MAX_DEBRIS = 72;
@@ -59,8 +60,10 @@ function getShopAssets() {
         panSign: new THREE.MeshLambertMaterial({ map: makeBillboardTexture('BANARASI PAAN', 'FRESH • ₹20', '#991b1b', '#fef08a') }),
         vegSign: new THREE.MeshLambertMaterial({ map: makeBillboardTexture('TAZA SABZI', 'FARM FRESH', '#166534', '#fef08a') }),
         fruitSign: new THREE.MeshLambertMaterial({ map: makeBillboardTexture('FRESH FRUITS', 'MANGO • APPLE', '#b45309', '#ffffff') }),
-        kioskSign: new THREE.MeshLambertMaterial({ map: makeBillboardTexture('GENERAL STORE', 'SNACKS & COLD', '#1e40af', '#ffffff') }),
-        tinSign: new THREE.MeshLambertMaterial({ map: makeBillboardTexture('HARDWARE & TEA', 'LOCAL SHOP', '#334155', '#facc15') })
+        kioskSign: new THREE.MeshLambertMaterial({ map: makeBillboardTexture('SHARMA GROCERY', 'DAILY NEEDS', '#1e40af', '#ffffff') }),
+        tinSign: new THREE.MeshLambertMaterial({ map: makeBillboardTexture('BOMBAY CLOTHING', 'TAILOR & WEAR', '#7c2d12', '#fef08a') }),
+        brickSign: new THREE.MeshLambertMaterial({ map: makeBillboardTexture('ROYAL RESTAURANT', 'SWEETS & CHAAT', '#991b1b', '#ffffff') }),
+        elecSign: new THREE.MeshLambertMaterial({ map: makeBillboardTexture('GUPTA ELECTRONICS', 'MOBILES • TV', '#0f172a', '#38bdf8') })
     };
     return _shopAssets;
 }
@@ -100,7 +103,7 @@ function spawnDebrisPiece(x, y, z, color, geoKey, vx, vy, vz, heavy = false) {
     });
 }
 
-function emitShopDebris(shop, dirX, dirZ, count, speedScale, includeHeavy) {
+export function emitShopDebris(shop, dirX, dirZ, count, speedScale, includeHeavy) {
     const prof = SHOP_PROFILES[shop.type] || SHOP_PROFILES.kiosk;
     const cols = prof.colors;
     for (let i = 0; i < count; i++) {
@@ -128,7 +131,7 @@ function emitShopDebris(shop, dirX, dirZ, count, speedScale, includeHeavy) {
 
 export function registerDestructibleShop({
     id, type = 'kiosk', x, z, rotY = 0,
-    hw = 1.2, hd = 0.8, group, parts = {}, onDestroy = null
+    hw = 1.2, hd = 0.8, group, parts = {}, keeperRig = null, onDestroy = null
 }) {
     const prof = SHOP_PROFILES[type] || SHOP_PROFILES.kiosk;
     const collider = { x, z, hw, hd, disabled: false, shop: null };
@@ -149,6 +152,9 @@ export function registerDestructibleShop({
         shakeTimer: 0,
         shakeAmp: 0,
         hitCd: 0,
+        fear: 0,
+        haftaState: 'IDLE', // IDLE, REFUSED, HIDING_MONEY, FLED, CLOSED
+        keeperRig,
         group,
         parts,
         collider,
@@ -168,7 +174,7 @@ export function registerDestructibleShop({
     return shop;
 }
 
-function applyShopStageVisuals(shop, targetStage, withSound = true) {
+export function applyShopStageVisuals(shop, targetStage, withSound = true) {
     const p = shop.parts || {};
     if (targetStage >= 1 && shop.stage < 1) {
         shop.stage = 1;
@@ -536,15 +542,26 @@ export function buildRoadsideFootpathShop(parent, type, x, z, rotY = 0) {
         const roof = new THREE.Mesh(new THREE.BoxGeometry(2.75, 0.2, 1.85), mats.darkConc);
         roof.position.set(0, 2.2, 0); roof.castShadow = true;
         parts.roof = roof;
-        const sign = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.52, 0.08), sa.kioskSign);
+        const sign = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.52, 0.08), (Math.abs(Math.round(x)) % 2 === 0) ? sa.brickSign : sa.elecSign);
         sign.position.set(0, 1.75, 0.84);
         parts.sign = sign;
         g.add(counter, roof, sign);
     }
 
+    // Shopkeeper standing beside/behind the footpath shop
+    const keeperRig = createHumanRig({
+        shirt: ['#f8fafc', '#fde68a', '#bae6fd', '#fed7aa', '#bbf7d0'][state.destructibleShops.length % 5],
+        pants: '#334155',
+        mustache: true,
+        role: 'ped',
+        scale: 0.94
+    });
+    keeperRig.root.position.set(0.85, 0, 0.65);
+    g.add(keeperRig.root);
+
     parent.add(g);
     registerDestructibleShop({
         id: `${type}_${Math.round(x)}_${Math.round(z)}`,
-        type, x, z, rotY, hw, hd, group: g, parts
+        type, x, z, rotY, hw, hd, group: g, parts, keeperRig
     });
 }

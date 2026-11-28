@@ -548,6 +548,33 @@ canvas#webglCanvas {
     border-color: #ef4444;
 }
 
+#haftaPromptPill {
+    background: #b45309;
+    color: #fef08a;
+    border: 2px solid #facc15;
+    pointer-events: auto;
+    cursor: pointer;
+}
+
+#haftaDialogue {
+    display: none;
+    margin-top: 6px;
+    padding: 7px 14px;
+    border-radius: 10px;
+    background: rgba(15, 23, 42, 0.92);
+    border: 2px solid #facc15;
+    color: #ffffff;
+    font-size: 0.85rem;
+    font-weight: 700;
+    max-width: 420px;
+    text-align: center;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+}
+
+#haftaDialogue.visible {
+    display: block;
+}
+
 #paperHud {
     display: none;
     background: rgba(15, 23, 42, 0.93);
