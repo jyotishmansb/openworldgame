@@ -48,13 +48,20 @@ export function withdrawAllPolice(duration = 12) {
 
 export function addHeat(amount) {
     if (amount > 0 && (isSandRunActive() || isPaperLeakActive())) return;
-    if (amount > 0) state.pendingPoliceClear = false;
+    if (amount > 0) {
+        state.pendingPoliceClear = false;
+        // Progressive heat scaling so wanted stars do not escalate too easily
+        if (amount < 75) {
+            const mult = state.stars === 0 ? 0.72 : (state.stars === 1 ? 0.55 : (state.stars === 2 ? 0.42 : 0.30));
+            amount = Math.min(amount, 24) * mult;
+        }
+    }
     state.heat = clamp(state.heat + amount, 0, 100);
     const prev = state.stars;
-    if (state.heat >= 78) state.stars = 4;
-    else if (state.heat >= 52) state.stars = 3;
-    else if (state.heat >= 26) state.stars = 2;
-    else if (state.heat >= 10) state.stars = 1;
+    if (state.heat >= 90) state.stars = 4;
+    else if (state.heat >= 68) state.stars = 3;
+    else if (state.heat >= 40) state.stars = 2;
+    else if (state.heat >= 16) state.stars = 1;
     else state.stars = 0;
     if (state.stars > state.stats.peakStars) state.stats.peakStars = state.stars;
     if (state.stars > prev) {

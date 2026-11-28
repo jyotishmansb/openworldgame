@@ -124,7 +124,8 @@ export function updateSimulation(dt) {
         const nearCop = state.vehicles.some(v => v.isPolicePatrol && v.friendlyTimer <= 0 && dist2D(px, pz, v.x, v.z) < 58)
             || state.npcs.some(n => n.role === 'cop' && n.state !== 'DOWN' && n.friendlyTimer <= 0 && dist2D(px, pz, n.x, n.z) < 35);
         if (!nearCop) {
-            state.heat = Math.max(0, state.heat - 2.6 * dt);
+            const minFloor = state.stars >= 4 ? 90 : (state.stars === 3 ? 68 : 0);
+            state.heat = Math.max(minFloor, state.heat - 2.6 * dt);
             addHeat(0);
         }
     }
