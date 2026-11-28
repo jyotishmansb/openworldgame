@@ -6,6 +6,7 @@ import { showToast, setNews, spawnComicPopup } from '../ui/Notifications.js';
 import { spawnBurst } from '../systems/Pools.js';
 import { getRiverTerrainHeight } from '../systems/Terrain.js';
 import { pushOutOfBuildings, sampleFlyoverSurface } from '../systems/Collision.js';
+import { stepVehicleImpactMotion } from '../systems/VehicleCollision.js';
 import { handleEnterExitVehicle } from '../entities/VehicleManager.js';
 import { spillSandCargo } from '../missions/SandMining.js';
 import { damagePlayer } from '../police/WantedSystem.js';
@@ -114,12 +115,13 @@ export function updatePlayerDriving(dt, v) {
     ui.stuntPill.classList.toggle('visible', !v.grounded && v.airtime > 0.22);
 
     pushOutOfBuildings(v, sp.radius, true);
+    stepVehicleImpactMotion(v, dt, true);
 
     p.x = v.x; p.y = v.y; p.z = v.z; p.yaw = v.yaw;
 
     v.root.position.set(v.x, v.y, v.z);
     v.root.rotation.y = v.yaw;
-    const leanDir = (v.kind === 'bike' || v.kind === 'cycle') ? 1 : -1;
+    const leanDir = (v.kind === 'bike' || v.kind === 'cycle' || v.kind === 'scooter') ? 1 : -1;
     const targetRoll = clamp(leanDir * steer * (fwd / sp.maxSpeed) * sp.leanMax, -0.45, 0.45);
     let targetPitch = clamp(-throttle * 0.05, -0.08, 0.08) + sandFrac * 0.055;
     if (v.x > 286 && v.grounded && !surf.onRamp) {
@@ -127,7 +129,12 @@ export function updatePlayerDriving(dt, v) {
         const bH = getRiverTerrainHeight(v.x - Math.sin(v.yaw) * 2.0, v.z - Math.cos(v.yaw) * 2.0);
         targetPitch -= clamp((fH - bH) / 4.0, -0.32, 0.32);
     }
-    v.body.position.y = lerp(v.body.position.y, -sandFrac * 0.14, dt * 8);
+    const vibY = v.vibTimer > 0 ? Math.sin(state.time * 70) * (v.vibAmp || 0) : 0;
+    const rollRad = v.rollAngle || 0;
+    const rollHalfW = sp.halfW || 1.0;
+    const rollRoofH = (sp.comHeight || 0.7) * 2.45;
+    const rollLift = Math.max(0, -rollRoofH * Math.cos(rollRad)) + rollHalfW * Math.abs(Math.sin(rollRad)) * 0.85;
+    v.body.position.y = lerp(v.body.position.y, -sandFrac * 0.14 + vibY + rollLift, dt * 16);
     if (surf.onRamp) {
         const align = surf.axis === 'x' ? Math.sin(v.yaw) : -Math.cos(v.yaw);
         targetPitch -= align * Math.atan(surf.slope);
@@ -136,9 +143,10 @@ export function updatePlayerDriving(dt, v) {
     }
     const accelLoad = clamp((fwd - (v.prevFwd || fwd)) / Math.max(0.008, dt), -24, 24);
     v.prevFwd = fwd;
-    const dynPitch = targetPitch - clamp(accelLoad * 0.0032, -0.075, 0.075);
-    v.body.rotation.z = lerp(v.body.rotation.z, targetRoll, Math.min(1, dt * 10));
-    v.body.rotation.x = lerp(v.body.rotation.x, dynPitch, Math.min(1, dt * 9));
+    const dynPitch = targetPitch - clamp(accelLoad * 0.0032, -0.075, 0.075) + (v.pitchKick || 0);
+    const desiredRoll = Math.abs(v.rollAngle || 0) > 0.03 ? v.rollAngle : targetRoll;
+    v.body.rotation.z = lerp(v.body.rotation.z, desiredRoll, Math.min(1, dt * 12));
+    v.body.rotation.x = lerp(v.body.rotation.x, dynPitch, Math.min(1, dt * 11));
     v.wheels.forEach((w) => { w.rotation.x += fwd * dt * 1.5; });
 
     if (sp.isPedal && v.pedals) {

@@ -9,6 +9,11 @@ import { state } from '../core/State.js';
 export function spawnInitialTrafficAndCrowd() {
     spawnVehicle('suv', 6, 18, Math.PI, false, '#ffffff');
     spawnVehicle('bike', -6, 16, Math.PI * 0.9, false, '#dc2626');
+    spawnVehicle('scooter', 11, 14, Math.PI * 0.85, false, '#38bdf8');
+    spawnVehicle('taxi', -12, 22, Math.PI * 0.5, false);
+    spawnVehicle('sport', 16, 26, Math.PI, false, '#ef4444');
+    spawnVehicle('ambassador', -16, 12, 0, false);
+    spawnVehicle('bus', 22, 36, Math.PI, false);
     spawnVehicle('cycle', -5, 25, Math.PI * 0.5, false, '#111827');
     spawnVehicle('truck', 10, 34, Math.PI, false, '#ea580c');
     spawnVehicle('auto', -10, 34, 0, false);
@@ -26,8 +31,8 @@ export function spawnInitialTrafficAndCrowd() {
     rivalTipper2.sandLoad = 95;
     spawnOfficeDecorations();
 
-    const trafficKinds = ['car', 'car', 'auto', 'auto', 'bike', 'bike', 'cycle', 'cycle', 'truck', 'suv'];
-    for (let i = 0; i < 20; i++) {
+    const trafficKinds = ['car', 'taxi', 'ambassador', 'sport', 'auto', 'scooter', 'bike', 'cycle', 'truck', 'bus', 'suv'];
+    for (let i = 0; i < 24; i++) {
         const kind = trafficKinds[i % trafficKinds.length];
         const horiz = Math.random() > 0.5;
         const road = pick(ROADS);

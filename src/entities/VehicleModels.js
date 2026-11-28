@@ -32,8 +32,8 @@ export function createVehicleVisual(kind, customColor = null) {
     let beaconA = null, beaconB = null, scoop = null, pedals = null, dumpBed = null, sandMound = null, pistonMesh = null;
 
     // Soft ground contact shadow under every vehicle
-    const shadowW = (kind === 'bike' || kind === 'cycle') ? 1.1 : (kind === 'truck' || kind === 'tipper' ? 3.5 : 2.65);
-    const shadowL = (kind === 'bike' || kind === 'cycle') ? 2.2 : (kind === 'truck' || kind === 'tipper' ? 7.6 : 5.1);
+    const shadowW = (kind === 'bike' || kind === 'cycle' || kind === 'scooter') ? 1.1 : (kind === 'truck' || kind === 'tipper' || kind === 'bus' ? 3.5 : 2.65);
+    const shadowL = (kind === 'bike' || kind === 'cycle' || kind === 'scooter') ? 2.2 : (kind === 'truck' || kind === 'tipper' || kind === 'bus' ? 8.2 : 5.1);
     const contactShadow = new THREE.Mesh(
         new THREE.PlaneGeometry(shadowW, shadowL),
         new THREE.MeshBasicMaterial({ color: '#090d16', transparent: true, opacity: 0.34, depthWrite: false })
@@ -58,8 +58,7 @@ export function createVehicleVisual(kind, customColor = null) {
             rim.rotation.z = Math.PI / 2;
             w.add(rim);
         }
-        if (type === 'thin' || type === 'bike') body.add(w);
-        else root.add(w);
+        body.add(w);
         wheels.push(w);
     }
 
@@ -311,6 +310,116 @@ export function createVehicleVisual(kind, customColor = null) {
         body.add(hull, stripe, glass, grille, beaconA, beaconB);
         addWheel(-1.16, 0.52, 1.45); addWheel(1.16, 0.52, 1.45);
         addWheel(-1.16, 0.52, -1.45); addWheel(1.16, 0.52, -1.45);
+    } else if (kind === 'taxi') {
+        const black = new THREE.MeshStandardMaterial({ color: '#18181b', roughness: 0.28, metalness: 0.25 });
+        const yellow = new THREE.MeshStandardMaterial({ color: '#facc15', roughness: 0.35 });
+        const hull = createSculptedCarMesh([
+            [-2.2, 0.42], [2.2, 0.42], [2.25, 0.96], [1.3, 1.14], [0.65, 1.76], [-1.45, 1.76], [-2.1, 1.12]
+        ], 2.02, black);
+        const roofCap = new THREE.Mesh(new THREE.BoxGeometry(1.96, 0.16, 2.05), yellow);
+        roofCap.position.set(0, 1.78, -0.4);
+        const taxiSign = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.22, 0.28), mats.headlight);
+        taxiSign.position.set(0, 1.97, -0.1);
+        const glass = createSculptedCarMesh([
+            [-1.38, 1.18], [0.6, 1.18], [1.22, 1.14], [0.58, 1.68], [-1.35, 1.68]
+        ], 2.06, mats.glass);
+        const hlL = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.18, 0.1), mats.headlight);
+        hlL.position.set(-0.72, 0.82, 2.26);
+        const hlR = hlL.clone(); hlR.position.x = 0.72;
+        const tlL = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.16, 0.1), mats.redGlow);
+        tlL.position.set(-0.72, 0.84, -2.2);
+        const tlR = tlL.clone(); tlR.position.x = 0.72;
+        body.add(hull, roofCap, taxiSign, glass, hlL, hlR, tlL, tlR);
+        addWheel(-1.06, 0.48, 1.32); addWheel(1.06, 0.48, 1.32);
+        addWheel(-1.06, 0.48, -1.32); addWheel(1.06, 0.48, -1.32);
+    } else if (kind === 'ambassador') {
+        const cream = new THREE.MeshStandardMaterial({ color: customColor || '#fef3c7', roughness: 0.28, metalness: 0.22 });
+        const hull = createSculptedCarMesh([
+            [-2.25, 0.44], [2.25, 0.44], [2.3, 1.0], [1.35, 1.24], [0.55, 1.88], [-1.35, 1.88], [-2.1, 1.22]
+        ], 2.06, cream);
+        const glass = createSculptedCarMesh([
+            [-1.28, 1.28], [0.52, 1.28], [1.22, 1.24], [0.48, 1.8], [-1.25, 1.8]
+        ], 2.1, mats.glass);
+        const grille = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.42, 0.12), mats.chrome);
+        grille.position.set(0, 0.82, 2.32);
+        const bumperF = new THREE.Mesh(new THREE.BoxGeometry(2.18, 0.22, 0.2), mats.chrome);
+        bumperF.position.set(0, 0.5, 2.32);
+        const bumperR = bumperF.clone(); bumperR.position.z = -2.28;
+        const hlL = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.14, 10), mats.headlight);
+        hlL.rotation.x = Math.PI / 2; hlL.position.set(-0.76, 0.92, 2.32);
+        const hlR = hlL.clone(); hlR.position.x = 0.76;
+        const tlL = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.28, 0.1), mats.redGlow);
+        tlL.position.set(-0.78, 0.9, -2.26);
+        const tlR = tlL.clone(); tlR.position.x = 0.78;
+        body.add(hull, glass, grille, bumperF, bumperR, hlL, hlR, tlL, tlR);
+        addWheel(-1.08, 0.48, 1.36); addWheel(1.08, 0.48, 1.36);
+        addWheel(-1.08, 0.48, -1.36); addWheel(1.08, 0.48, -1.36);
+    } else if (kind === 'sport') {
+        const paint = new THREE.MeshStandardMaterial({ color: customColor || pick(['#ef4444', '#facc15', '#06b6d4', '#a855f7']), roughness: 0.16, metalness: 0.45 });
+        const hull = createSculptedCarMesh([
+            [-2.2, 0.36], [2.25, 0.36], [2.35, 0.76], [1.15, 0.98], [0.35, 1.44], [-1.35, 1.44], [-2.18, 0.96]
+        ], 2.08, paint);
+        const glass = createSculptedCarMesh([
+            [-1.25, 1.0], [0.32, 1.0], [1.05, 0.98], [0.3, 1.38], [-1.22, 1.38]
+        ], 2.12, mats.glass);
+        const wingL = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.32, 0.24), mats.pole);
+        wingL.position.set(-0.78, 1.12, -2.02);
+        const wingR = wingL.clone(); wingR.position.x = 0.78;
+        const spoiler = new THREE.Mesh(new THREE.BoxGeometry(2.05, 0.09, 0.42), mats.pole);
+        spoiler.position.set(0, 1.28, -2.06); spoiler.rotation.x = 0.12;
+        const hlL = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.14, 0.1), mats.headlight);
+        hlL.position.set(-0.74, 0.68, 2.34);
+        const hlR = hlL.clone(); hlR.position.x = 0.74;
+        const tlL = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.14, 0.1), mats.redGlow);
+        tlL.position.set(-0.74, 0.78, -2.22);
+        const tlR = tlL.clone(); tlR.position.x = 0.74;
+        body.add(hull, glass, wingL, wingR, spoiler, hlL, hlR, tlL, tlR);
+        addWheel(-1.1, 0.46, 1.38); addWheel(1.1, 0.46, 1.38);
+        addWheel(-1.1, 0.46, -1.38); addWheel(1.1, 0.46, -1.38);
+    } else if (kind === 'scooter') {
+        const scootMat = new THREE.MeshStandardMaterial({ color: customColor || pick(['#38bdf8', '#f472b6', '#facc15', '#f8fafc', '#22c55e']), roughness: 0.28, metalness: 0.25 });
+        const floor = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.12, 0.92), mats.pole);
+        floor.position.set(0, 0.42, 0.05);
+        const rearBody = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.46, 0.85), scootMat);
+        rearBody.position.set(0, 0.7, -0.45); rearBody.castShadow = true;
+        const seat = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.16, 0.72), mats.leather);
+        seat.position.set(0, 0.98, -0.35);
+        const apron = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.82, 0.22), scootMat);
+        apron.position.set(0, 0.82, 0.56); apron.rotation.x = -0.22;
+        const handlebar = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.78, 6), mats.chrome);
+        handlebar.rotation.z = Math.PI / 2; handlebar.position.set(0, 1.28, 0.48);
+        const hl = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.14, 8), mats.headlight);
+        hl.rotation.x = Math.PI / 2; hl.position.set(0, 1.24, 0.62);
+        const tl = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.12, 0.08), mats.redGlow);
+        tl.position.set(0, 0.82, -0.9);
+        body.add(floor, rearBody, seat, apron, handlebar, hl, tl);
+        addWheel(0, 0.34, 0.65, 'bike');
+        addWheel(0, 0.34, -0.68, 'bike');
+    } else if (kind === 'bus') {
+        const busRed = new THREE.MeshStandardMaterial({ color: customColor || '#dc2626', roughness: 0.42 });
+        const busCream = new THREE.MeshStandardMaterial({ color: '#fef3c7', roughness: 0.45 });
+        const lower = new THREE.Mesh(new THREE.BoxGeometry(2.85, 1.35, 8.2), busRed);
+        lower.position.set(0, 1.22, 0); lower.castShadow = true; lower.receiveShadow = true;
+        const upper = new THREE.Mesh(new THREE.BoxGeometry(2.82, 1.45, 8.1), busCream);
+        upper.position.set(0, 2.6, 0); upper.castShadow = true;
+        const roof = new THREE.Mesh(new THREE.BoxGeometry(2.86, 0.22, 8.22), busRed);
+        roof.position.set(0, 3.4, 0);
+        const wind = new THREE.Mesh(new THREE.BoxGeometry(2.55, 1.05, 0.14), mats.glass);
+        wind.position.set(0, 2.55, 4.08);
+        const sideWinL = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.95, 6.8), mats.glass);
+        sideWinL.position.set(-1.42, 2.55, -0.1);
+        const sideWinR = sideWinL.clone(); sideWinR.position.x = 1.42;
+        const routeBoard = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.28, 0.14), mats.amberGlow);
+        routeBoard.position.set(0, 3.22, 4.1);
+        const hlL = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.24, 0.12), mats.headlight);
+        hlL.position.set(-0.98, 0.95, 4.14);
+        const hlR = hlL.clone(); hlR.position.x = 0.98;
+        const tlL = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.24, 0.12), mats.redGlow);
+        tlL.position.set(-0.98, 1.0, -4.14);
+        const tlR = tlL.clone(); tlR.position.x = 0.98;
+        body.add(lower, upper, roof, wind, sideWinL, sideWinR, routeBoard, hlL, hlR, tlL, tlR);
+        addWheel(-1.38, 0.56, 2.65); addWheel(1.38, 0.56, 2.65);
+        addWheel(-1.38, 0.56, -2.55); addWheel(1.38, 0.56, -2.55);
     } else {
         const paint = new THREE.MeshStandardMaterial({ color: customColor || pick(['#38bdf8', '#f97316', '#ec4899', '#a855f7', '#cbd5e1', '#10b981']), roughness: 0.22, metalness: 0.26 });
         const hull = createSculptedCarMesh([

@@ -25,56 +25,100 @@ export const VEH_SPECS = {
     suv: {
         name: 'White VIP SUV', icon: '🚙',
         maxSpeed: 33, accel: 35, rev: 14, turn: 2.55, grip: 7.5, drift: 3.0,
-        radius: 2.3, maxHp: 130, mass: 2.4, smash: 1.5, openRider: false,
+        radius: 2.3, halfW: 1.15, halfL: 2.42, comHeight: 0.76, durability: 1.45,
+        maxHp: 130, mass: 2.4, smash: 1.5, openRider: false,
         seatY: 1.2, seatZ: 0.0, hornType: 'siren', leanMax: 0.06
     },
     bike: {
         name: 'Motorbike', icon: '🏍️',
         maxSpeed: 39, accel: 46, rev: 9, turn: 3.6, grip: 9.5, drift: 4.5,
-        radius: 1.25, maxHp: 70, mass: 0.85, smash: 0.55, openRider: true,
+        radius: 1.25, halfW: 0.52, halfL: 1.15, comHeight: 0.82, durability: 0.55,
+        maxHp: 70, mass: 0.85, smash: 0.55, openRider: true,
         seatY: 1.15, seatZ: -0.2, hornType: 'bike', leanMax: 0.38
     },
     cycle: {
         name: 'Commuter Bicycle', icon: '🚲',
         maxSpeed: 19, accel: 25, rev: 6, turn: 4.1, grip: 11.0, drift: 6.5,
-        radius: 1.05, maxHp: 55, mass: 0.4, smash: 0.2, openRider: true,
+        radius: 1.05, halfW: 0.45, halfL: 0.95, comHeight: 0.85, durability: 0.35,
+        maxHp: 55, mass: 0.4, smash: 0.2, openRider: true,
         seatY: 1.15, seatZ: -0.18, hornType: 'bell', leanMax: 0.28, isPedal: true
     },
     truck: {
         name: 'Indian Cargo Truck', icon: '🚛',
         maxSpeed: 24, accel: 21, rev: 10, turn: 1.75, grip: 9.0, drift: 5.5,
-        radius: 3.1, maxHp: 240, mass: 5.2, smash: 3.2, openRider: false,
+        radius: 3.1, halfW: 1.45, halfL: 3.45, comHeight: 0.95, durability: 2.5,
+        maxHp: 240, mass: 5.2, smash: 3.2, openRider: false,
         seatY: 1.8, seatZ: 1.6, hornType: 'truck', leanMax: 0.05
     },
     auto: {
         name: 'Auto-Rickshaw', icon: '🛺',
         maxSpeed: 29, accel: 38, rev: 12, turn: 3.45, grip: 8.2, drift: 3.4,
-        radius: 1.75, maxHp: 85, mass: 1.1, smash: 0.75, openRider: true,
+        radius: 1.75, halfW: 0.82, halfL: 1.45, comHeight: 0.92, durability: 0.65,
+        maxHp: 85, mass: 1.1, smash: 0.75, openRider: true,
         seatY: 1.02, seatZ: 0.35, hornType: 'auto', leanMax: 0.14
     },
     car: {
         name: 'City Hatchback', icon: '🚗',
         maxSpeed: 31, accel: 34, rev: 13, turn: 2.85, grip: 8.0, drift: 3.2,
-        radius: 2.05, maxHp: 100, mass: 1.6, smash: 1.0, openRider: false,
+        radius: 2.05, halfW: 1.02, halfL: 2.1, comHeight: 0.65, durability: 0.95,
+        maxHp: 100, mass: 1.6, smash: 1.0, openRider: false,
         seatY: 1.0, seatZ: 0.0, hornType: 'car', leanMax: 0.08
     },
     jcb: {
         name: 'JCB Bulldozer', icon: '🚜',
         maxSpeed: 22, accel: 24, rev: 11, turn: 1.95, grip: 10.5, drift: 6.5,
-        radius: 2.95, maxHp: 290, mass: 6.0, smash: 4.0, openRider: true,
+        radius: 2.95, halfW: 1.55, halfL: 2.9, comHeight: 0.95, durability: 3.2,
+        maxHp: 290, mass: 6.0, smash: 4.0, openRider: true,
         seatY: 1.95, seatZ: -0.65, hornType: 'truck', leanMax: 0.03
     },
     police: {
         name: 'Police Jeep', icon: '🚓',
         maxSpeed: 35, accel: 39, rev: 15, turn: 2.75, grip: 8.2, drift: 3.2,
-        radius: 2.25, maxHp: 140, mass: 2.3, smash: 1.6, openRider: false,
+        radius: 2.25, halfW: 1.12, halfL: 2.38, comHeight: 0.72, durability: 1.35,
+        maxHp: 140, mass: 2.3, smash: 1.6, openRider: false,
         seatY: 1.2, seatZ: 0.0, hornType: 'police', leanMax: 0.07
     },
     tipper: {
         name: '6-Wheeler Sand Tipper', icon: '🚚',
         maxSpeed: 26, accel: 22, rev: 11, turn: 1.85, grip: 9.2, drift: 5.2,
-        radius: 3.25, maxHp: 280, mass: 5.8, smash: 3.6, openRider: false,
+        radius: 3.25, halfW: 1.5, halfL: 3.6, comHeight: 0.98, durability: 2.8,
+        maxHp: 280, mass: 5.8, smash: 3.6, openRider: false,
         seatY: 1.85, seatZ: 1.8, hornType: 'truck', leanMax: 0.045
+    },
+    taxi: {
+        name: 'Kaali-Peeli Taxi', icon: '🚕',
+        maxSpeed: 32, accel: 35, rev: 13, turn: 2.85, grip: 8.1, drift: 3.2,
+        radius: 2.08, halfW: 1.04, halfL: 2.22, comHeight: 0.65, durability: 1.0,
+        maxHp: 110, mass: 1.65, smash: 1.05, openRider: false,
+        seatY: 1.0, seatZ: 0.0, hornType: 'car', leanMax: 0.08
+    },
+    ambassador: {
+        name: 'Sarkar Sedan', icon: '🚘',
+        maxSpeed: 30, accel: 31, rev: 12, turn: 2.65, grip: 7.9, drift: 3.3,
+        radius: 2.15, halfW: 1.06, halfL: 2.28, comHeight: 0.68, durability: 1.25,
+        maxHp: 135, mass: 1.85, smash: 1.15, openRider: false,
+        seatY: 1.04, seatZ: 0.0, hornType: 'car', leanMax: 0.07
+    },
+    sport: {
+        name: 'Desi Sports Coupe', icon: '🏎️',
+        maxSpeed: 42, accel: 43, rev: 16, turn: 3.1, grip: 8.8, drift: 2.7,
+        radius: 2.1, halfW: 1.05, halfL: 2.25, comHeight: 0.48, durability: 0.9,
+        maxHp: 105, mass: 1.5, smash: 1.1, openRider: false,
+        seatY: 0.88, seatZ: -0.05, hornType: 'car', leanMax: 0.05
+    },
+    scooter: {
+        name: 'City Scooter', icon: '🛵',
+        maxSpeed: 28, accel: 36, rev: 8, turn: 3.8, grip: 9.8, drift: 4.2,
+        radius: 1.15, halfW: 0.48, halfL: 1.0, comHeight: 0.78, durability: 0.45,
+        maxHp: 65, mass: 0.65, smash: 0.45, openRider: true,
+        seatY: 1.08, seatZ: -0.18, hornType: 'bike', leanMax: 0.34
+    },
+    bus: {
+        name: 'Rajdhani City Bus', icon: '🚌',
+        maxSpeed: 23, accel: 18, rev: 9, turn: 1.6, grip: 9.0, drift: 5.8,
+        radius: 3.4, halfW: 1.45, halfL: 4.1, comHeight: 1.05, durability: 3.0,
+        maxHp: 320, mass: 6.5, smash: 4.2, openRider: false,
+        seatY: 1.9, seatZ: 2.5, hornType: 'truck', leanMax: 0.04
     }
 };
 

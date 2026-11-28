@@ -4,6 +4,7 @@ import { sfx } from '../systems/Audio.js';
 import { showToast, spawnComicPopup } from '../ui/Notifications.js';
 import { acquireBulletMesh, spawnBurst } from '../systems/Pools.js';
 import { pushOutOfBuildings, sampleFlyoverSurface } from '../systems/Collision.js';
+import { resolveVehicleCollision, stepVehicleImpactMotion } from '../systems/VehicleCollision.js';
 import { spawnVehicle } from '../entities/VehicleManager.js';
 import { spawnNpc } from '../npc/NPCManager.js';
 import { addHeat, isSandRunActive, isPaperLeakActive, knockBarricade } from '../police/WantedSystem.js';
@@ -48,7 +49,10 @@ export function updateTrafficAndPoliceVehicles(dt, px, py, pz) {
         for (const f of state.bandhFlares) if (dist2D(v.x, v.z, f.x, f.z) < f.radius + 3.0) jammed = true;
         for (const vd of state.vendors) if (vd.blockingTimer > 0 && vd.knockedTimer <= 0 && dist2D(v.x, v.z, vd.x, vd.z) < 6.8) jammed = true;
 
-        if (v.isSandRival) {
+        if (v.stunTimer > 0 || v.dead) {
+            v.vx *= Math.exp(-1.9 * dt);
+            v.vz *= Math.exp(-1.9 * dt);
+        } else if (v.isSandRival) {
             if (v.shootCd > 0) v.shootCd = Math.max(0, v.shootCd - dt);
             if (!jammed && v.stunTimer <= 0) {
                 const dToP = dist2D(v.x, v.z, px, pz);
@@ -163,12 +167,39 @@ export function updateTrafficAndPoliceVehicles(dt, px, py, pz) {
         v.x = clamp(v.x + v.vx * dt, WORLD_WEST + 8, WORLD_EAST - 8);
         v.z = clamp(v.z + v.vz * dt, -WORLD_HALF + 8, WORLD_HALF - 8);
         pushOutOfBuildings(v, v.spec.radius, false);
-        v.y = sampleFlyoverSurface(v.x, v.z, v.y).h;
+        stepVehicleImpactMotion(v, dt, false);
+
+        const groundH = sampleFlyoverSurface(v.x, v.z, v.y).h;
+        if (v.y > groundH + 0.05 || (v.vy || 0) > 0.1) {
+            v.vy = (v.vy || 0) - 26 * dt;
+            v.y += v.vy * dt;
+            v.grounded = false;
+            if (v.y <= groundH) {
+                v.y = groundH;
+                v.vy = 0;
+                v.grounded = true;
+            }
+        } else {
+            v.y = groundH;
+            v.vy = 0;
+            v.grounded = true;
+        }
 
         v.root.position.set(v.x, v.y, v.z);
         v.root.rotation.y = v.yaw;
+        const vibY = v.vibTimer > 0 ? Math.sin(state.time * 70) * (v.vibAmp || 0) : 0;
+        const rollRad = v.rollAngle || 0;
+        const rollHalfW = v.spec.halfW || 1.0;
+        const rollRoofH = (v.spec.comHeight || 0.7) * 2.45;
+        const rollLift = Math.max(0, -rollRoofH * Math.cos(rollRad)) + rollHalfW * Math.abs(Math.sin(rollRad)) * 0.85;
+        v.body.position.y = vibY + rollLift;
+        v.body.rotation.z = lerp(v.body.rotation.z, v.rollAngle || 0, Math.min(1, dt * 12));
+        v.body.rotation.x = lerp(v.body.rotation.x, v.pitchKick || 0, Math.min(1, dt * 11));
         const vSpd = Math.hypot(v.vx, v.vz);
         v.wheels.forEach((w) => { w.rotation.x += vSpd * dt * 1.4; });
+        if (v.grounded && vSpd > 6 && (Math.abs(v.angVel || 0) > 1.8 || v.stunTimer > 0.4) && Math.random() < dt * 12 && dist2D(px, pz, v.x, v.z) < 60) {
+            spawnBurst(v.x, v.y + 0.15, v.z, '#cbd5e1', 1, 2.5, 0.3);
+        }
 
         if (v.kind === 'police' && v.beaconA && v.beaconB) {
             const alt = Math.floor(state.time * 11) % 2 === 0;
@@ -176,51 +207,15 @@ export function updateTrafficAndPoliceVehicles(dt, px, py, pz) {
             v.beaconB.material = v.friendlyTimer > 0 ? mats.greenGlow : (alt ? mats.blueGlow : mats.redGlow);
         }
 
-        if (p.vehicle && Math.abs(p.vehicle.y - v.y) < 2.2) {
-            const pv = p.vehicle;
-            const d = dist2D(pv.x, pv.z, v.x, v.z);
-            const minD = pv.spec.radius + v.spec.radius;
-            if (d < minD && d > 0.01) {
-                const nx = (v.x - pv.x) / d, nz = (v.z - pv.z) / d;
-                const ov = minD - d;
-                const ratio = pv.spec.mass / (pv.spec.mass + v.spec.mass);
-                v.x += nx * ov * ratio; v.z += nz * ov * ratio;
-                pv.x -= nx * ov * (1 - ratio); pv.z -= nz * ov * (1 - ratio);
-
-                const relSpd = Math.hypot(pv.vx - v.vx, pv.vz - v.vz);
-                if (relSpd > 8) {
-                    const heavyHit = pv.spec.smash >= 3.0;
-                    sfx.crash(heavyHit);
-                    state.shake = Math.max(state.shake, heavyHit ? 0.55 : 0.3);
-                    spawnBurst((pv.x + v.x) / 2, 1.3, (pv.z + v.z) / 2, '#facc15', 8, 10, 0.45);
-                    v.vx += nx * relSpd * ratio * 1.3;
-                    v.vz += nz * relSpd * ratio * 1.3;
-                    v.stunTimer = heavyHit ? 1.8 : 0.7;
-                    if (heavyHit && v.isSandRival) {
-                        v.hp -= Math.round(relSpd * 3.8);
-                        spawnComicPopup(v.x, 3.0, v.z, '💥 MAFIA RAMMED!', '#f97316');
-                        if (v.hp <= 0) {
-                            pv.mafiasEliminated = (pv.mafiasEliminated || 0) + 1;
-                            spawnBurst(v.x, v.y + 1.4, v.z, '#f97316', 22, 13, 0.7);
-                            sfx.explosion();
-                            spawnComicPopup(v.x, 3.4, v.z, '🔥 MAFIA WRECKED!', '#ef4444');
-                            scene.remove(v.root);
-                            state.vehicles.splice(i, 1);
-                            continue;
-                        }
-                    } else if (heavyHit && v.isPolicePatrol) {
-                        spawnComicPopup(v.x, 3.0, v.z, `${pv.spec.icon} FLIPPED COP!`, '#38bdf8');
-                    }
-                    if (!heavyHit) {
-                        pv.vx *= 0.78; pv.vz *= 0.78;
-                        pv.hp = Math.max(0, pv.hp - (v.isPolicePatrol ? 9 : 4));
-                    }
-                    if (isPaperLeakActive()) {
-                        state.paperLeak.mediaAttention = Math.min(100, state.paperLeak.mediaAttention + 12);
-                    } else if (!v.isSandRival) {
-                        addHeat(v.isPolicePatrol ? 10 : 3);
-                    }
-                }
+        if (p.vehicle) {
+            resolveVehicleCollision(p.vehicle, v, true);
+        }
+        // Lightweight NPC-vs-NPC pileup collisions only near player
+        if (dist2D(px, pz, v.x, v.z) < 85) {
+            for (let j = i - 1; j >= 0; j--) {
+                const o = state.vehicles[j];
+                if (!o || o === p.vehicle) continue;
+                resolveVehicleCollision(v, o, false);
             }
         }
     }
