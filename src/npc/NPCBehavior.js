@@ -9,6 +9,7 @@ import { pointInsideBuilding, pushOutOfBuildings, sampleFlyoverSurface } from '.
 import { resetHumanRigPose } from '../entities/HumanRig.js';
 import { spawnNpc } from './NPCManager.js';
 import { addHeat, clearWantedStars, damagePlayer, damageVehicle, isSandRunActive, triggerRecovery } from '../police/WantedSystem.js';
+import { damageKabzaWallSection, damageRajuMistri } from '../missions/KabzaMission.js';
 import { MEDIA_INCIDENT_WEIGHTS, reportMediaIncident } from '../missions/PaperLeakMission.js';
 import { checkBrawlMissionComplete } from '../missions/MissionManager.js';
 import { engine, state } from '../core/State.js';
@@ -486,24 +487,124 @@ export function updateNpcs(dt, px, py, pz) {
                 n.state = 'IDLE';
             }
         } else if (n.state === 'FIGHT' || (n.role === 'cop' && state.stars > 0 && n.friendlyTimer <= 0) || (n.role === 'goon' && dToPlayer < 24)) {
-            if (n.isKabzaEnemy && state.kabza && (p.vehicle || dToPlayer > 14)) {
+            if (n.isKabzaEnemy && state.kabza) {
                 const kp = state.kabza.plot;
-                const dToPlot = dist2D(n.x, n.z, kp.x, kp.z);
-                const angP = Math.atan2(kp.x - n.x, kp.z - n.z);
-                n.yaw = lerpAngle(n.yaw, angP, dt * 7.5);
-                if (dToPlot > 4.6) {
-                    n.vx = Math.sin(n.yaw) * chaseSpd;
-                    n.vz = Math.cos(n.yaw) * chaseSpd;
-                } else {
-                    n.vx *= 0.4; n.vz *= 0.4;
+                const raju = state.kabza.raju;
+                const role = n.kabzaRole || 'player';
+
+                // Saboteurs prioritize built wall sections unless player is right in front of them
+                let handledKabza = false;
+                if (role === 'saboteur' && dToPlayer > 5.2) {
+                    let targetSec = null;
+                    let bestSecD = Infinity;
+                    for (const sec of kp.wallSections) {
+                        if (sec.builtStage > 0 && !sec.destroyed) {
+                            const ds = dist2D(n.x, n.z, sec.wx, sec.wz);
+                            if (ds < bestSecD) { bestSecD = ds; targetSec = sec; }
+                        }
+                    }
+                    if (targetSec) {
+                        handledKabza = true;
+                        const angS = Math.atan2(targetSec.wx - n.x, targetSec.wz - n.z);
+                        n.yaw = lerpAngle(n.yaw, angS, dt * 8);
+                        const attackRange = n.hasGun ? 9.5 : 2.8;
+                        if (bestSecD > attackRange) {
+                            n.vx = Math.sin(n.yaw) * chaseSpd;
+                            n.vz = Math.cos(n.yaw) * chaseSpd;
+                        } else {
+                            n.vx *= 0.4; n.vz *= 0.4;
+                            if (n.attackCd <= 0) {
+                                n.attackCd = n.hasGun ? rand(1.1, 1.7) : rand(1.0, 1.5);
+                                n.attackAnim = 0.28;
+                                if (n.hasGun) {
+                                    sfx.gunshot();
+                                    const bMesh = acquireBulletMesh();
+                                    bMesh.scale.set(1, 1, 1.4);
+                                    bMesh.position.set(n.x, n.y + 1.4, n.z);
+                                    state.bullets.push({
+                                        mesh: bMesh, x: n.x, y: n.y + 1.4, z: n.z,
+                                        vx: Math.sin(angS) * 105, vy: 0, vz: Math.cos(angS) * 105,
+                                        life: 0.3, isCop: true, isKabzaBullet: true
+                                    });
+                                } else {
+                                    sfx.hit(false);
+                                    damageKabzaWallSection(targetSec, rand(6, 10), targetSec.wx, targetSec.wz);
+                                    if (Math.random() < 0.35) spawnComicPopup(n.x, 2.5, n.z, '🔨 TOD DO!', '#ef4444');
+                                }
+                            }
+                        }
+                    }
+                } else if (role === 'raju' && raju && raju.hp > 0 && dToPlayer > 4.8) {
+                    handledKabza = true;
+                    const dRaju = dist2D(n.x, n.z, raju.x, raju.z);
+                    const angR = Math.atan2(raju.x - n.x, raju.z - n.z);
+                    n.yaw = lerpAngle(n.yaw, angR, dt * 8);
+                    const rangeR = n.hasGun ? 13.5 : 2.3;
+                    if (dRaju > rangeR) {
+                        n.vx = Math.sin(n.yaw) * chaseSpd;
+                        n.vz = Math.cos(n.yaw) * chaseSpd;
+                    } else {
+                        n.vx *= 0.45; n.vz *= 0.45;
+                        if (n.attackCd <= 0) {
+                            n.attackCd = n.hasGun ? rand(1.2, 1.9) : rand(1.0, 1.5);
+                            n.attackAnim = 0.28;
+                            if (n.hasGun) {
+                                sfx.gunshot();
+                                const aimR = angR + rand(-0.09, 0.09);
+                                const bMesh = acquireBulletMesh();
+                                bMesh.scale.set(1, 1, 1.4);
+                                bMesh.position.set(n.x, n.y + 1.4, n.z);
+                                state.bullets.push({
+                                    mesh: bMesh, x: n.x, y: n.y + 1.4, z: n.z,
+                                    vx: Math.sin(aimR) * 105, vy: 0, vz: Math.cos(aimR) * 105,
+                                    life: 0.36, isCop: true, isKabzaBullet: true
+                                });
+                            } else {
+                                sfx.hit(false);
+                                damageRajuMistri(rand(6, 10), raju.x, raju.z);
+                            }
+                        }
+                    }
+                } else if (n.hasGun && !p.vehicle && dToPlayer >= 5.5 && dToPlayer <= 26.0) {
+                    handledKabza = true;
+                    const angP = Math.atan2(px - n.x, pz - n.z);
+                    n.yaw = lerpAngle(n.yaw, angP, dt * 8);
+                    const sideYaw = n.yaw + (Math.PI / 2) * (n.combatCircleDir || 1);
+                    n.vx = Math.sin(sideYaw) * (chaseSpd * 0.5) + Math.sin(n.yaw) * (dToPlayer > 14 ? chaseSpd * 0.45 : 0);
+                    n.vz = Math.cos(sideYaw) * (chaseSpd * 0.5) + Math.cos(n.yaw) * (dToPlayer > 14 ? chaseSpd * 0.45 : 0);
+                    if (Math.random() < dt * 0.45) n.combatCircleDir = -(n.combatCircleDir || 1);
                     if (n.attackCd <= 0) {
-                        n.attackCd = rand(1.1, 1.7);
-                        n.attackAnim = 0.28;
-                        sfx.hit(false);
-                        state.kabza.hp = Math.max(0, state.kabza.hp - rand(4, 7));
-                        spawnBurst(kp.x + rand(-2, 2), 1.4, kp.z + rand(-2, 2), '#f59e0b', 5, 6, 0.35);
-                        if (Math.random() < 0.35) {
-                            spawnComicPopup(n.x, 2.5, n.z, pick(['🔨 TOD DO!', '😡 MERA PLOT!', '💥 ILLEGAL!']), '#ef4444');
+                        n.attackCd = rand(1.15, 1.85);
+                        n.attackAnim = 0.25;
+                        sfx.gunshot();
+                        const aimAng = angP + rand(-0.08, 0.08);
+                        spawnBurst(n.x + Math.sin(aimAng) * 0.8, n.y + 1.4, n.z + Math.cos(aimAng) * 0.8, '#fde047', 4, 6, 0.16);
+                        const bMesh = acquireBulletMesh();
+                        bMesh.scale.set(1, 1, 1.4);
+                        bMesh.position.set(n.x, n.y + 1.4, n.z);
+                        state.bullets.push({
+                            mesh: bMesh, x: n.x, y: n.y + 1.4, z: n.z,
+                            vx: Math.sin(aimAng) * 110, vy: 0, vz: Math.cos(aimAng) * 110,
+                            life: 0.36, isCop: true, isKabzaBullet: true
+                        });
+                    }
+                }
+
+                if (handledKabza) {
+                    // Skip default player melee block when handled above
+                } else {
+                    const ang = Math.atan2(px - n.x, pz - n.z);
+                    n.yaw = lerpAngle(n.yaw, ang, dt * 7.5);
+                    if (dToPlayer > 2.4) {
+                        n.vx = Math.sin(n.yaw) * chaseSpd;
+                        n.vz = Math.cos(n.yaw) * chaseSpd;
+                    } else {
+                        n.vx *= 0.4; n.vz *= 0.4;
+                        if (n.attackCd <= 0 && !p.vehicle) {
+                            n.attackCd = rand(0.95, 1.45);
+                            n.attackAnim = 0.28;
+                            sfx.hit(false);
+                            damagePlayer(p.isBlocking ? 3 : 8);
                         }
                     }
                 }

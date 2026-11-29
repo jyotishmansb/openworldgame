@@ -2,6 +2,17 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.164.1/build/three.m
 import { pick } from '../utils/Math.js';
 import { engine } from '../core/State.js';
 
+const _rigMatCache = new Map();
+function getRigMat(color, roughness = 0.7) {
+    const key = `${color}_${roughness}`;
+    let m = _rigMatCache.get(key);
+    if (!m) {
+        m = new THREE.MeshStandardMaterial({ color, roughness });
+        _rigMatCache.set(key, m);
+    }
+    return m;
+}
+
 export function createHumanRig(opts = {}) {
     const { mats } = engine;
     const {
@@ -27,16 +38,13 @@ export function createHumanRig(opts = {}) {
     const root = new THREE.Group();
     root.scale.setScalar(scale);
 
-    // Natural Indian skin tones
+    // Natural Indian skin tones (shared cached materials to reduce WebGL shader/material overhead)
     const skinTone = skinColor || (isPlayer ? '#c68642' : pick(['#e0a96d', '#c68642', '#8d5524', '#f1c27d', '#704123']));
-    const skinMat = new THREE.MeshStandardMaterial({ color: skinTone, roughness: 0.72 });
-    const shirtMat = new THREE.MeshStandardMaterial({ color: shirt, roughness: 0.65 });
-    const pantsMat = new THREE.MeshStandardMaterial({ color: pants, roughness: 0.75 });
-    const shoeMat = new THREE.MeshStandardMaterial({
-        color: shoes === 'brown' ? '#451a03' : (shoes === 'white' ? '#f8fafc' : '#090d16'),
-        roughness: 0.45
-    });
-    const hairMat = new THREE.MeshStandardMaterial({ color: opts.hairColor || '#111827', roughness: 0.85 });
+    const skinMat = getRigMat(skinTone, 0.72);
+    const shirtMat = getRigMat(shirt, 0.65);
+    const pantsMat = getRigMat(pants, 0.75);
+    const shoeMat = getRigMat(shoes === 'brown' ? '#451a03' : (shoes === 'white' ? '#f8fafc' : '#090d16'), 0.45);
+    const hairMat = getRigMat(opts.hairColor || '#111827', 0.85);
 
     // ================= ARTICULATED PELVIS, LEGS, KNEES & ANKLES =================
     const pelvis = new THREE.Group();
@@ -46,27 +54,27 @@ export function createHumanRig(opts = {}) {
     const legL = new THREE.Group(); legL.position.set(-0.20, 0, 0);
 
     // Thigh (Upper Leg) - Anatomical rounded quadriceps taper
-    const thighL = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.13, 0.52, 14), pantsMat);
-    thighL.position.y = -0.26; thighL.castShadow = true;
+    const thighL = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.13, 0.52, 12), pantsMat);
+    thighL.position.y = -0.26; thighL.castShadow = isPlayer;
 
     // Knee Joint Pivot (0, -0.52, 0)
     const kneePivotL = new THREE.Group();
     kneePivotL.position.set(0, -0.52, 0);
 
-    const kneeL = new THREE.Mesh(new THREE.SphereGeometry(0.135, 10, 8), pantsMat);
+    const kneeL = new THREE.Mesh(new THREE.SphereGeometry(0.135, 8, 6), pantsMat);
     kneeL.scale.set(0.96, 0.9, 1.05);
 
     // Shin / Calf (Lower Leg) - Anatomical calf taper
-    const calfL = new THREE.Mesh(new THREE.CylinderGeometry(0.135, 0.10, 0.46, 14), pantsMat);
-    calfL.position.y = -0.22; calfL.castShadow = true;
+    const calfL = new THREE.Mesh(new THREE.CylinderGeometry(0.135, 0.10, 0.46, 12), pantsMat);
+    calfL.position.y = -0.22; calfL.castShadow = isPlayer;
 
     // Natural Curved Footwear (Ankle Pivot at -0.44 below knee)
     const footGroupL = new THREE.Group();
     footGroupL.position.set(0, -0.44, 0);
-    const soleL = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.125, 0.08, 14), shoeMat);
-    soleL.scale.set(0.95, 1.0, 1.55); soleL.position.set(0, -0.04, 0.06); soleL.castShadow = true;
-    const toeL = new THREE.Mesh(new THREE.SphereGeometry(0.115, 12, 10), shoeMat);
-    toeL.scale.set(0.96, 0.72, 1.25); toeL.position.set(0, -0.01, 0.13); toeL.castShadow = true;
+    const soleL = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.125, 0.08, 10), shoeMat);
+    soleL.scale.set(0.95, 1.0, 1.55); soleL.position.set(0, -0.04, 0.06); soleL.castShadow = isPlayer;
+    const toeL = new THREE.Mesh(new THREE.SphereGeometry(0.115, 10, 8), shoeMat);
+    toeL.scale.set(0.96, 0.72, 1.25); toeL.position.set(0, -0.01, 0.13); toeL.castShadow = isPlayer;
     const heelL = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.10, 12), shoeMat);
     heelL.position.set(0, 0.02, -0.04);
     footGroupL.add(soleL, toeL, heelL);

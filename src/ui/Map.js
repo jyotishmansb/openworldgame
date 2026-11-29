@@ -9,83 +9,109 @@ import { ui, radarCtx, fullMapCtx } from './DOM.js';
 import { getIslandCoastRadius, getWestIslandCoastRadius } from '../systems/Terrain.js';
 import { keys, state } from '../core/State.js';
 
+let _radarStaticCanvas = null;
+const RADAR_ZOOM = 0.44;
+const RADAR_WORLD_MIN_X = WORLD_WEST - 40;
+const RADAR_WORLD_MAX_X = WORLD_EAST + 40;
+const RADAR_WORLD_MIN_Z = -420;
+const RADAR_WORLD_MAX_Z = 420;
+
+function getRadarStaticCanvas() {
+    if (_radarStaticCanvas) return _radarStaticCanvas;
+    const c = document.createElement('canvas');
+    c.width = Math.ceil((RADAR_WORLD_MAX_X - RADAR_WORLD_MIN_X) * RADAR_ZOOM);
+    c.height = Math.ceil((RADAR_WORLD_MAX_Z - RADAR_WORLD_MIN_Z) * RADAR_ZOOM);
+    const g = c.getContext('2d');
+    const sx = (wx) => (wx - RADAR_WORLD_MIN_X) * RADAR_ZOOM;
+    const sy = (wz) => (wz - RADAR_WORLD_MIN_Z) * RADAR_ZOOM;
+
+    g.fillStyle = '#0f172a';
+    g.fillRect(0, 0, c.width, c.height);
+
+    // West channel water & Paschim Tapu island
+    g.fillStyle = '#0284c7';
+    g.fillRect(0, 0, sx(-302), c.height);
+    g.fillStyle = '#7c2d12';
+    g.strokeStyle = '#d97706';
+    g.lineWidth = 2;
+    g.beginPath();
+    for (let i = 0; i <= 28; i++) {
+        const a = (i / 28) * Math.PI * 2;
+        const r = getWestIslandCoastRadius(a);
+        const ix = sx(WEST_ISLAND_CENTER.x + Math.cos(a) * r);
+        const iy = sy(WEST_ISLAND_CENTER.z + Math.sin(a) * r);
+        if (i === 0) g.moveTo(ix, iy); else g.lineTo(ix, iy);
+    }
+    g.closePath(); g.fill(); g.stroke();
+
+    // East river sand & water & Dweep Nagar island
+    const sandX = sx(295);
+    const waterX = sx(325);
+    g.fillStyle = '#d97706';
+    g.fillRect(sandX, 0, Math.max(0, waterX - sandX), c.height);
+    g.fillStyle = '#0284c7';
+    g.fillRect(waterX, 0, Math.max(0, c.width - waterX), c.height);
+    g.fillStyle = '#1e3a2f';
+    g.strokeStyle = '#d4b483';
+    g.lineWidth = 2;
+    g.beginPath();
+    for (let i = 0; i <= 32; i++) {
+        const a = (i / 32) * Math.PI * 2;
+        const r = getIslandCoastRadius(a);
+        const ix = sx(ISLAND_CENTER.x + Math.cos(a) * r);
+        const iy = sy(ISLAND_CENTER.z + Math.sin(a) * r);
+        if (i === 0) g.moveTo(ix, iy); else g.lineTo(ix, iy);
+    }
+    g.closePath(); g.fill(); g.stroke();
+
+    // Main city roads
+    g.fillStyle = '#334155';
+    for (const r of ROADS) {
+        const rx = sx(r), ry = sy(r);
+        g.fillRect(sx(-290), ry - ROAD_HALF * RADAR_ZOOM, sx(290) - sx(-290), ROAD_HALF * 2 * RADAR_ZOOM);
+        g.fillRect(rx - ROAD_HALF * RADAR_ZOOM, sy(-305), ROAD_HALF * 2 * RADAR_ZOOM, (610) * RADAR_ZOOM);
+    }
+
+    // Bridges & island roads/airstrip
+    g.fillStyle = '#475569';
+    g.fillRect(sx(-788), sy(WEST_BRIDGE_Z) - 4.6 * RADAR_ZOOM, (788 - 500) * RADAR_ZOOM, 9.2 * RADAR_ZOOM);
+    g.fillRect(sx(-620) - 4.3 * RADAR_ZOOM, sy(-100), 8.6 * RADAR_ZOOM, 250 * RADAR_ZOOM);
+    g.fillStyle = '#dc2626';
+    g.fillRect(sx(WEST_BRIDGE_START_X), sy(WEST_BRIDGE_Z) - 5.2 * RADAR_ZOOM, (WEST_BRIDGE_END_X - WEST_BRIDGE_START_X) * RADAR_ZOOM, 10.4 * RADAR_ZOOM);
+
+    g.fillStyle = '#1e3a2f';
+    g.fillRect(sx(505), sy(-298), 370 * RADAR_ZOOM, 145 * RADAR_ZOOM);
+    g.fillStyle = '#475569';
+    g.fillRect(sx(500), sy(BRIDGE_Z) - 4.8 * RADAR_ZOOM, (835 - 500) * RADAR_ZOOM, 9.6 * RADAR_ZOOM);
+    g.fillRect(sx(620) - 4.4 * RADAR_ZOOM, sy(-182), 8.8 * RADAR_ZOOM, 310 * RADAR_ZOOM);
+    g.fillRect(sx(750) - 4.4 * RADAR_ZOOM, sy(-182), 8.8 * RADAR_ZOOM, 300 * RADAR_ZOOM);
+    g.fillStyle = '#334155';
+    g.fillRect(sx(565), sy(-240), 275 * RADAR_ZOOM, 44 * RADAR_ZOOM);
+    g.fillStyle = '#0f172a';
+    g.fillRect(sx(532), sy(-279), 316 * RADAR_ZOOM, 22 * RADAR_ZOOM);
+    g.fillRect(sx(541), sy(-256), 14 * RADAR_ZOOM, 74 * RADAR_ZOOM);
+
+    _radarStaticCanvas = c;
+    return c;
+}
+
 export function renderRadar(px, pz, pyaw) {
     if (state.islandDetailGroup) state.islandDetailGroup.visible = px > 150;
     if (state.westIslandDetailGroup) state.westIslandDetailGroup.visible = px < -150;
     const w = ui.radarCanvas.width, h = ui.radarCanvas.height;
     const cx = w / 2, cy = h / 2;
-    const zoom = 0.44;
+    const zoom = RADAR_ZOOM;
 
-    radarCtx.clearRect(0, 0, w, h);
-    radarCtx.fillStyle = '#0f172a';
+    radarCtx.fillStyle = '#0284c7';
     radarCtx.fillRect(0, 0, w, h);
+
+    const staticImg = getRadarStaticCanvas();
+    const drawX = cx + (RADAR_WORLD_MIN_X - px) * zoom;
+    const drawY = cy + (RADAR_WORLD_MIN_Z - pz) * zoom;
+    radarCtx.drawImage(staticImg, drawX, drawY);
 
     const toX = (wx) => cx + (wx - px) * zoom;
     const toY = (wz) => cy + (wz - pz) * zoom;
-
-    const westWaterX = toX(-302);
-    radarCtx.fillStyle = '#0284c7';
-    radarCtx.fillRect(0, 0, Math.max(0, westWaterX), h);
-
-    radarCtx.fillStyle = '#7c2d12';
-    radarCtx.strokeStyle = '#d97706';
-    radarCtx.lineWidth = 2;
-    radarCtx.beginPath();
-    for (let i = 0; i <= 28; i++) {
-        const a = (i / 28) * Math.PI * 2;
-        const r = getWestIslandCoastRadius(a);
-        const ix = toX(WEST_ISLAND_CENTER.x + Math.cos(a) * r);
-        const iy = toY(WEST_ISLAND_CENTER.z + Math.sin(a) * r);
-        if (i === 0) radarCtx.moveTo(ix, iy); else radarCtx.lineTo(ix, iy);
-    }
-    radarCtx.closePath(); radarCtx.fill(); radarCtx.stroke();
-
-    const sandX = toX(295);
-    const waterX = toX(325);
-    radarCtx.fillStyle = '#d97706';
-    radarCtx.fillRect(sandX, 0, Math.max(0, waterX - sandX), h);
-    radarCtx.fillStyle = '#0284c7';
-    radarCtx.fillRect(waterX, 0, Math.max(0, w - waterX), h);
-
-    radarCtx.fillStyle = '#1e3a2f';
-    radarCtx.strokeStyle = '#d4b483';
-    radarCtx.lineWidth = 2;
-    radarCtx.beginPath();
-    for (let i = 0; i <= 32; i++) {
-        const a = (i / 32) * Math.PI * 2;
-        const r = getIslandCoastRadius(a);
-        const ix = toX(ISLAND_CENTER.x + Math.cos(a) * r);
-        const iy = toY(ISLAND_CENTER.z + Math.sin(a) * r);
-        if (i === 0) radarCtx.moveTo(ix, iy); else radarCtx.lineTo(ix, iy);
-    }
-    radarCtx.closePath();
-    radarCtx.fill();
-    radarCtx.stroke();
-
-    radarCtx.fillStyle = '#334155';
-    for (const r of ROADS) {
-        const rx = toX(r), ry = toY(r);
-        radarCtx.fillRect(toX(-290), ry - ROAD_HALF * zoom, toX(290) - toX(-290), ROAD_HALF * 2 * zoom);
-        radarCtx.fillRect(rx - ROAD_HALF * zoom, 0, ROAD_HALF * 2 * zoom, h);
-    }
-
-    radarCtx.fillStyle = '#475569';
-    radarCtx.fillRect(toX(-788), toY(WEST_BRIDGE_Z) - 4.6 * zoom, (788 - 500) * zoom, 9.2 * zoom);
-    radarCtx.fillRect(toX(-620) - 4.3 * zoom, toY(-100), 8.6 * zoom, 250 * zoom);
-    radarCtx.fillStyle = '#dc2626';
-    radarCtx.fillRect(toX(WEST_BRIDGE_START_X), toY(WEST_BRIDGE_Z) - 5.2 * zoom, (WEST_BRIDGE_END_X - WEST_BRIDGE_START_X) * zoom, 10.4 * zoom);
-
-    radarCtx.fillStyle = '#1e3a2f';
-    radarCtx.fillRect(toX(505), toY(-298), 370 * zoom, 145 * zoom);
-    radarCtx.fillStyle = '#475569';
-    radarCtx.fillRect(toX(500), toY(BRIDGE_Z) - 4.8 * zoom, (835 - 500) * zoom, 9.6 * zoom);
-    radarCtx.fillRect(toX(620) - 4.4 * zoom, toY(-182), 8.8 * zoom, 310 * zoom);
-    radarCtx.fillRect(toX(750) - 4.4 * zoom, toY(-182), 8.8 * zoom, 300 * zoom);
-    radarCtx.fillStyle = '#334155';
-    radarCtx.fillRect(toX(565), toY(-240), 275 * zoom, 44 * zoom);
-    radarCtx.fillStyle = '#0f172a';
-    radarCtx.fillRect(toX(532), toY(-279), 316 * zoom, 22 * zoom);
-    radarCtx.fillRect(toX(541), toY(-256), 14 * zoom, 74 * zoom);
     if (state.aircraft) {
         radarCtx.fillStyle = '#fde047';
         for (const a of state.aircraft) {

@@ -5,9 +5,17 @@ import { showToast } from './Notifications.js';
 import { renderRadar, clearCustomWaypoint } from './Map.js';
 import { state } from '../core/State.js';
 
+let _lastWeaponKey = '';
+let _lastCash = -1;
+let _lastHpPct = -1;
+let _lastRadarTime = 0;
+
 export function updateWeaponUI() {
     const p = state.player;
     if (!p || !ui.btnAttackLbl) return;
+    const key = `${p.weapon}|${p.vehicle ? 1 : 0}|${p.magAmmo}|${p.ammoGun}|${p.ammoBomb}|${p.reloadTimer > 0 ? 1 : 0}`;
+    if (key === _lastWeaponKey) return;
+    _lastWeaponKey = key;
     if (p.weapon === 1) {
         ui.btnAttackLbl.textContent = '✊ Punch';
         ui.btnAttackSub.textContent = p.vehicle ? 'Honk / Ram' : 'Fast Combo';
@@ -30,7 +38,11 @@ export function updateWeaponUI() {
 
 export function syncHUD() {
     const p = state.player;
-    ui.cashVal.textContent = `₹${Math.floor(state.cash).toLocaleString()}`;
+    const cashInt = Math.floor(state.cash);
+    if (cashInt !== _lastCash) {
+        _lastCash = cashInt;
+        ui.cashVal.textContent = `₹${cashInt.toLocaleString()}`;
+    }
 
     const stars = ui.starsWrap.children;
     for (let i = 0; i < 4; i++) {
@@ -55,8 +67,11 @@ export function syncHUD() {
     }
 
     const hpPct = Math.round((p.hp / p.maxHp) * 100);
-    ui.hpVal.textContent = `${hpPct}%`;
-    ui.hpFill.style.width = `${hpPct}%`;
+    if (hpPct !== _lastHpPct) {
+        _lastHpPct = hpPct;
+        ui.hpVal.textContent = `${hpPct}%`;
+        ui.hpFill.style.width = `${hpPct}%`;
+    }
 
     if (p.aircraft) {
         const a = p.aircraft;
@@ -122,10 +137,13 @@ export function syncHUD() {
         showToast(`📍 Arrived at ${state.customWaypoint.label}!`, '#ec4899');
         clearCustomWaypoint();
     }
-    renderRadar(
-        p.aircraft ? p.aircraft.x : (p.vehicle ? p.vehicle.x : p.x),
-        p.aircraft ? p.aircraft.z : (p.vehicle ? p.vehicle.z : p.z),
-        p.aircraft ? p.aircraft.yaw : (p.vehicle ? p.vehicle.yaw : p.yaw)
-    );
+    if (state.time - _lastRadarTime >= 0.055 || state.time < _lastRadarTime) {
+        _lastRadarTime = state.time;
+        renderRadar(
+            p.aircraft ? p.aircraft.x : (p.vehicle ? p.vehicle.x : p.x),
+            p.aircraft ? p.aircraft.z : (p.vehicle ? p.vehicle.z : p.z),
+            p.aircraft ? p.aircraft.yaw : (p.vehicle ? p.vehicle.yaw : p.yaw)
+        );
+    }
 }
 

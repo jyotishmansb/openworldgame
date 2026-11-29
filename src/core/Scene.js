@@ -6,7 +6,7 @@ import { makeGroundTexture, makeHazardTexture, makeTruckBackTexture } from '../u
 
 export function initThree() {
     const renderer = new THREE.WebGLRenderer({ canvas: webglCanvas, antialias: true, powerPreference: 'high-performance' });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.25));
     renderer.setSize(window.innerWidth, window.innerHeight);
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -15,7 +15,7 @@ export function initThree() {
     scene.background = new THREE.Color('#38bdf8');
     scene.fog = new THREE.FogExp2('#93c5fd', 0.0014);
 
-    const camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerHeight, 0.4, 1900);
+    const camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerHeight, 0.4, 720);
 
     const hemi = new THREE.HemisphereLight('#fff4de', '#475569', 0.98);
     scene.add(hemi);
@@ -23,11 +23,11 @@ export function initThree() {
     const sunLight = new THREE.DirectionalLight('#ffd7a0', 2.38);
     sunLight.position.set(65, 92, 52);
     sunLight.castShadow = true;
-    sunLight.shadow.mapSize.width = 1024;
-    sunLight.shadow.mapSize.height = 1024;
+    sunLight.shadow.mapSize.width = 512;
+    sunLight.shadow.mapSize.height = 512;
     sunLight.shadow.camera.near = 10;
-    sunLight.shadow.camera.far = 180;
-    const d = 52;
+    sunLight.shadow.camera.far = 150;
+    const d = 38;
     sunLight.shadow.camera.left = -d;
     sunLight.shadow.camera.right = d;
     sunLight.shadow.camera.top = d;

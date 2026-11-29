@@ -1,19 +1,45 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.164.1/build/three.module.js';
-import { clamp, dist2D, rand } from '../utils/Math.js';
+import { clamp, dist2D, lerpAngle, rand, pick } from '../utils/Math.js';
 import { sfx } from '../systems/Audio.js';
 import { ui } from '../ui/DOM.js';
-import { showToast, setNews } from '../ui/Notifications.js';
+import { showToast, setNews, spawnComicPopup } from '../ui/Notifications.js';
 import { makeSignSprite } from '../utils/Textures.js';
 import { spawnBurst } from '../systems/Pools.js';
 import { buildBuildingSpatialGrid } from '../systems/Collision.js';
 import { clearCustomWaypoint } from '../ui/Map.js';
+import { createHumanRig } from '../entities/HumanRig.js';
 import { spawnVehicle } from '../entities/VehicleManager.js';
 import { spawnNpc } from '../npc/NPCManager.js';
-import { engine, keys, joy, state } from '../core/State.js';
+import { engine, state } from '../core/State.js';
+
+const KABZA_SAVE_KEY = 'dalal_raj_kabza_unlocked_v1';
+const WAVE_THRESHOLDS = [5, 25, 50, 75, 90];
+
+function loadUnlockedPlots() {
+    try {
+        const raw = localStorage.getItem(KABZA_SAVE_KEY);
+        const arr = raw ? JSON.parse(raw) : [];
+        return Array.isArray(arr) ? new Set(arr) : new Set();
+    } catch {
+        return new Set();
+    }
+}
+
+function saveUnlockedPlot(plotId) {
+    try {
+        const set = loadUnlockedPlots();
+        set.add(plotId);
+        localStorage.setItem(KABZA_SAVE_KEY, JSON.stringify([...set]));
+    } catch {
+        // Ignore storage quota/privacy mode errors
+    }
+}
 
 export function buildKabzaPlots(city) {
     const { mats } = engine;
     state.kabzaPlots = [];
+    const unlockedSet = loadUnlockedPlots();
+
     const plotCoords = [
         { id: 0, name: 'East Avenue Vacant Plot', x: 84, z: 28 },
         { id: 1, name: 'Midtown Corner Lot', x: 84, z: -84 },
@@ -25,35 +51,56 @@ export function buildKabzaPlots(city) {
 
     const dirtMat = new THREE.MeshLambertMaterial({ color: '#785a3c' });
     const brickMat = new THREE.MeshLambertMaterial({ color: '#b91c1c' });
-    const wallMat = new THREE.MeshLambertMaterial({ color: '#f59e0b' });
-    const roofMat = new THREE.MeshLambertMaterial({ color: '#1e293b' });
+    const brickUpperMat = new THREE.MeshLambertMaterial({ color: '#dc2626' });
+    const capMat = new THREE.MeshLambertMaterial({ color: '#cbd5e1' });
+    const crackMat = new THREE.MeshBasicMaterial({ color: '#1e1b18' });
+    const debrisMat = new THREE.MeshLambertMaterial({ color: '#7f1d1d' });
+    const gateMat = new THREE.MeshLambertMaterial({ color: '#1e293b' });
+    const gateGoldMat = new THREE.MeshLambertMaterial({ color: '#facc15' });
+    const weedMat = new THREE.MeshLambertMaterial({ color: '#657c3a' });
+
+    const wallDefs = [
+        { idx: 0, lx: -5.75, lz: -11.5, len: 11.0, axis: 'x' },
+        { idx: 1, lx: 5.75, lz: -11.5, len: 11.0, axis: 'x' },
+        { idx: 2, lx: 11.5, lz: -5.75, len: 11.0, axis: 'z' },
+        { idx: 3, lx: 11.5, lz: 5.75, len: 11.0, axis: 'z' },
+        { idx: 4, lx: 7.0, lz: 11.5, len: 8.5, axis: 'x' },
+        { idx: 5, lx: -7.0, lz: 11.5, len: 8.5, axis: 'x' },
+        { idx: 6, lx: -11.5, lz: 5.75, len: 11.0, axis: 'z' },
+        { idx: 7, lx: -11.5, lz: -5.75, len: 11.0, axis: 'z' }
+    ];
 
     plotCoords.forEach((pc) => {
+        const py = pc.y || 0;
         const grp = new THREE.Group();
-        grp.position.set(pc.x, pc.y || 0, pc.z);
+        grp.position.set(pc.x, py, pc.z);
 
         const pad = new THREE.Mesh(new THREE.PlaneGeometry(26, 26), dirtMat);
         pad.rotation.x = -Math.PI / 2;
         pad.position.y = 0.04;
         grp.add(pad);
 
-        [[-12.5, -12.5], [12.5, -12.5], [-12.5, 12.5], [12.5, 12.5]].forEach(([px, pz]) => {
-            const post = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.18, 2.2, 6), mats.hazard);
-            post.position.set(px, 1.1, pz);
-            grp.add(post);
+        // Corner markers & boundary tape
+        const cornersGrp = new THREE.Group();
+        [[-12.2, -12.2], [12.2, -12.2], [-12.2, 12.2], [12.2, 12.2]].forEach(([px, pz]) => {
+            const post = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.2, 2.3, 6), mats.hazard);
+            post.position.set(px, 1.15, pz);
+            cornersGrp.add(post);
         });
-        const tapeN = new THREE.Mesh(new THREE.BoxGeometry(25, 0.14, 0.1), mats.hazard);
-        tapeN.position.set(0, 1.5, -12.5);
-        const tapeS = tapeN.clone(); tapeS.position.z = 12.5;
-        const tapeW = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.14, 25), mats.hazard);
-        tapeW.position.set(-12.5, 1.5, 0);
-        const tapeE = tapeW.clone(); tapeE.position.x = 12.5;
-        grp.add(tapeN, tapeS, tapeW, tapeE);
+        const tapeN = new THREE.Mesh(new THREE.BoxGeometry(24.4, 0.14, 0.1), mats.hazard);
+        tapeN.position.set(0, 1.4, -12.2);
+        const tapeS = tapeN.clone(); tapeS.position.z = 12.2;
+        const tapeW = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.14, 24.4), mats.hazard);
+        tapeW.position.set(-12.2, 1.4, 0);
+        const tapeE = tapeW.clone(); tapeE.position.x = 12.2;
+        cornersGrp.add(tapeN, tapeS, tapeW, tapeE);
+        grp.add(cornersGrp);
 
-        const brickPile = new THREE.Mesh(new THREE.BoxGeometry(2.8, 1.1, 1.8), brickMat);
-        brickPile.position.set(-8.5, 0.55, 8.2);
-        const cementBags = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.85, 1.6), mats.concrete);
-        cementBags.position.set(8.2, 0.42, 8.2);
+        // Material stacks (cover spots inside plot)
+        const brickPile = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.2, 1.8), brickMat);
+        brickPile.position.set(-5.5, 0.6, 4.2);
+        const cementBags = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.95, 1.6), mats.concrete);
+        cementBags.position.set(5.5, 0.48, -4.0);
         grp.add(brickPile, cementBags);
 
         const ring = new THREE.Mesh(
@@ -66,116 +113,468 @@ export function buildKabzaPlots(city) {
 
         const weedsGrp = new THREE.Group();
         for (let wi = 0; wi < 8; wi++) {
-            const wMesh = new THREE.Mesh(new THREE.ConeGeometry(0.65, 1.3, 5), new THREE.MeshLambertMaterial({ color: '#657c3a' }));
-            wMesh.position.set(Math.cos(wi * 0.8) * 5.2, 0.65, Math.sin(wi * 0.8) * 5.2);
+            const wMesh = new THREE.Mesh(new THREE.ConeGeometry(0.6, 1.2, 5), weedMat);
+            wMesh.position.set(Math.cos(wi * 0.8) * 5.0, 0.6, Math.sin(wi * 0.8) * 5.0);
             weedsGrp.add(wMesh);
         }
         grp.add(weedsGrp);
 
-        const foundGrp = new THREE.Group();
-        const slab = new THREE.Mesh(new THREE.BoxGeometry(11.5, 0.6, 9.5), mats.concrete);
-        slab.position.set(0, 0.3, 0);
-        foundGrp.add(slab);
-        [[-5.2, -4.2], [5.2, -4.2], [-5.2, 4.2], [5.2, 4.2]].forEach(([rx, rz]) => {
-            const reb = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 3.4, 5), mats.rebar);
-            reb.position.set(rx, 1.7, rz);
-            foundGrp.add(reb);
+        // Stage 2: Perimeter foundation plinth + corner pillars
+        const foundationGrp = new THREE.Group();
+        const foundSegs = [];
+        wallDefs.forEach((wd) => {
+            const w = wd.axis === 'x' ? wd.len : 0.72;
+            const d = wd.axis === 'z' ? wd.len : 0.72;
+            const fMesh = new THREE.Mesh(new THREE.BoxGeometry(w, 0.36, d), mats.concrete);
+            fMesh.position.set(wd.lx, 0.18, wd.lz);
+            fMesh.visible = false;
+            foundationGrp.add(fMesh);
+            foundSegs.push(fMesh);
         });
-        foundGrp.visible = false;
-        grp.add(foundGrp);
+        [[-11.5, -11.5], [11.5, -11.5], [-11.5, 11.5], [11.5, 11.5]].forEach(([cx, cz]) => {
+            const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.9, 3.2, 0.9), mats.concrete);
+            pillar.position.set(cx, 1.6, cz);
+            foundationGrp.add(pillar);
+        });
+        foundationGrp.visible = false;
+        grp.add(foundationGrp);
 
-        const wallsGrp = new THREE.Group();
-        const wBack = new THREE.Mesh(new THREE.BoxGeometry(11.0, 4.2, 0.5), wallMat);
-        wBack.position.set(0, 2.4, -4.2);
-        const wLeft = new THREE.Mesh(new THREE.BoxGeometry(0.5, 4.2, 8.8), wallMat);
-        wLeft.position.set(-5.25, 2.4, 0);
-        const wRight = wLeft.clone(); wRight.position.x = 5.25;
-        const wFrontL = new THREE.Mesh(new THREE.BoxGeometry(3.8, 4.2, 0.5), wallMat);
-        wFrontL.position.set(-3.6, 2.4, 4.2);
-        const wFrontR = wFrontL.clone(); wFrontR.position.x = 3.6;
-        wallsGrp.add(wBack, wLeft, wRight, wFrontL, wFrontR);
-        wallsGrp.visible = false;
-        grp.add(wallsGrp);
+        // Stage 3-5: 8 Destructible brick wall sections
+        const wallSections = wallDefs.map((wd) => {
+            const secGrp = new THREE.Group();
+            secGrp.position.set(wd.lx, 0, wd.lz);
 
-        const roofGrp = new THREE.Group();
-        const roof = new THREE.Mesh(new THREE.BoxGeometry(12.2, 0.65, 10.2), roofMat);
-        roof.position.set(0, 4.8, 0);
-        const banner = makeSignSprite('🏠 OWNED: NETAJI KABZA VILLA', '#16a34a', '#ffffff');
-        banner.position.set(0, 6.8, 0);
-        roofGrp.add(roof, banner);
-        roofGrp.visible = false;
-        grp.add(roofGrp);
+            const w = wd.axis === 'x' ? wd.len : 0.55;
+            const d = wd.axis === 'z' ? wd.len : 0.55;
 
-        const sign = makeSignSprite('🏚️ VACANT PLOT (LAND KABZA)', '#ca8a04', '#0f172a');
+            const brickLowMesh = new THREE.Mesh(new THREE.BoxGeometry(w, 1.35, d), brickMat);
+            brickLowMesh.position.y = 0.36 + 0.675;
+            brickLowMesh.visible = false;
+
+            const brickHighGroup = new THREE.Group();
+            const upper = new THREE.Mesh(new THREE.BoxGeometry(w, 1.4, d), brickUpperMat);
+            upper.position.y = 0.36 + 1.35 + 0.7;
+            const cap = new THREE.Mesh(new THREE.BoxGeometry(w + 0.12, 0.16, d + 0.12), capMat);
+            cap.position.y = 0.36 + 2.83;
+            brickHighGroup.add(upper, cap);
+            brickHighGroup.visible = false;
+
+            const crackW = wd.axis === 'x' ? wd.len * 0.55 : 0.62;
+            const crackD = wd.axis === 'z' ? wd.len * 0.55 : 0.62;
+            const crackMesh = new THREE.Mesh(new THREE.BoxGeometry(crackW, 1.1, crackD), crackMat);
+            crackMesh.position.y = 1.45;
+            crackMesh.rotation.z = wd.axis === 'x' ? 0.14 : 0;
+            crackMesh.rotation.x = wd.axis === 'z' ? 0.14 : 0;
+            crackMesh.visible = false;
+
+            const debrisMesh = new THREE.Mesh(new THREE.BoxGeometry(w * 0.85, 0.38, d * 1.4), debrisMat);
+            debrisMesh.position.y = 0.22;
+            debrisMesh.visible = false;
+
+            secGrp.add(brickLowMesh, brickHighGroup, crackMesh, debrisMesh);
+            grp.add(secGrp);
+
+            return {
+                idx: wd.idx,
+                lx: wd.lx,
+                lz: wd.lz,
+                wx: pc.x + wd.lx,
+                wz: pc.z + wd.lz,
+                wy: py,
+                len: wd.len,
+                axis: wd.axis,
+                grp: secGrp,
+                brickLowMesh,
+                brickHighGroup,
+                crackMesh,
+                debrisMesh,
+                hp: 100,
+                maxHp: 100,
+                destroyed: false,
+                builtStage: 0
+            };
+        });
+
+        // Stage 6: Entrance gate on South side (z = +11.5, x = 0)
+        const gateGrp = new THREE.Group();
+        gateGrp.position.set(0, 0, 11.5);
+        const pillarL = new THREE.Mesh(new THREE.BoxGeometry(0.95, 3.8, 0.95), mats.concrete);
+        pillarL.position.set(-2.6, 1.9, 0);
+        const pillarR = pillarL.clone();
+        pillarR.position.x = 2.6;
+        const arch = new THREE.Mesh(new THREE.BoxGeometry(6.2, 0.55, 0.9), brickMat);
+        arch.position.set(0, 3.9, 0);
+        const gateLeft = new THREE.Mesh(new THREE.BoxGeometry(2.1, 2.5, 0.18), gateMat);
+        gateLeft.position.set(-1.1, 1.35, 0);
+        const gateRight = new THREE.Mesh(new THREE.BoxGeometry(2.1, 2.5, 0.18), gateMat);
+        gateRight.position.set(1.1, 1.35, 0);
+        const gateTrim = new THREE.Mesh(new THREE.BoxGeometry(4.3, 0.18, 0.24), gateGoldMat);
+        gateTrim.position.set(0, 1.85, 0);
+        const ownedBanner = makeSignSprite('🏠 KABZA SECURED — PRIVATE PROPERTY', '#16a34a', '#ffffff');
+        ownedBanner.position.set(0, 5.2, 0);
+        gateGrp.add(pillarL, pillarR, arch, gateLeft, gateRight, gateTrim, ownedBanner);
+        gateGrp.visible = false;
+        grp.add(gateGrp);
+
+        const sign = makeSignSprite('🏚️ VACANT PLOT (ZAMEEN KABZA)', '#ca8a04', '#0f172a');
         sign.position.set(0, 5.4, 0);
         grp.add(sign);
 
         city.add(grp);
-        state.kabzaPlots.push({
-            ...pc, r: 14.0,
-            grp, ring, sign, weedsGrp, foundGrp, wallsGrp, roofGrp,
-            unlocked: false
-        });
+
+        const isUnlocked = unlockedSet.has(pc.id);
+        const plot = {
+            ...pc,
+            y: py,
+            r: 14.5,
+            grp,
+            ring,
+            sign,
+            cornersGrp,
+            weedsGrp,
+            foundationGrp,
+            foundSegs,
+            wallSections,
+            gateGrp,
+            gateLeft,
+            gateRight,
+            ownedBanner,
+            unlocked: isUnlocked
+        };
+
+        if (isUnlocked) {
+            setKabzaPlotStageVisuals(plot, 100);
+            state.buildings.push({ x: plot.x, z: plot.z, hw: 11.6, hd: 11.6 });
+        } else {
+            setKabzaPlotStageVisuals(plot, 0);
+        }
+
+        state.kabzaPlots.push(plot);
     });
+}
+
+export function getKabzaWallIntegrity(plot) {
+    if (!plot || !plot.wallSections || !plot.wallSections.length) return 100;
+    let sum = 0;
+    let maxSum = 0;
+    for (const s of plot.wallSections) {
+        sum += Math.max(0, s.hp);
+        maxSum += s.maxHp;
+    }
+    return maxSum > 0 ? Math.round((sum / maxSum) * 100) : 100;
+}
+
+function updateSectionVisuals(sec) {
+    if (sec.destroyed) {
+        sec.brickLowMesh.visible = false;
+        sec.brickHighGroup.visible = false;
+        sec.crackMesh.visible = false;
+        sec.debrisMesh.visible = true;
+        return;
+    }
+    sec.debrisMesh.visible = false;
+    sec.brickLowMesh.visible = sec.builtStage >= 1;
+    sec.brickHighGroup.visible = sec.builtStage >= 2;
+    sec.crackMesh.visible = sec.builtStage >= 1 && sec.hp < sec.maxHp * 0.65;
 }
 
 export function setKabzaPlotStageVisuals(plot, progPct) {
     if (!plot) return;
-    plot.weedsGrp.visible = progPct < 25;
+
+    plot.weedsGrp.visible = progPct < 20;
     if (plot.weedsGrp.visible) {
-        plot.weedsGrp.scale.setScalar(Math.max(0.1, 1 - progPct / 25));
+        plot.weedsGrp.scale.setScalar(Math.max(0.15, 1 - progPct / 20));
     }
-    plot.foundGrp.visible = progPct >= 25;
-    plot.wallsGrp.visible = progPct >= 50;
-    plot.roofGrp.visible = progPct >= 95;
-    if (plot.sign) plot.sign.visible = progPct < 95 && !plot.unlocked;
+
+    plot.cornersGrp.visible = progPct >= 2 && progPct < 95;
+
+    // Stage 2: Foundation segments (15% -> 30%)
+    plot.foundationGrp.visible = progPct >= 15;
+    if (plot.foundationGrp.visible) {
+        const fCount = plot.foundSegs.length;
+        const fRatio = clamp((progPct - 15) / 15, 0, 1);
+        const activeF = Math.ceil(fRatio * fCount);
+        for (let i = 0; i < fCount; i++) {
+            plot.foundSegs[i].visible = i < activeF;
+        }
+    }
+
+    // Stage 3-5: Wall sections (30% -> 90%)
+    const nSec = plot.wallSections.length;
+    for (let i = 0; i < nSec; i++) {
+        const sec = plot.wallSections[i];
+        const lowThreshold = 30 + (i / nSec) * 30;   // 30%..60%
+        const highThreshold = 60 + (i / nSec) * 30;  // 60%..90%
+        if (progPct >= highThreshold) sec.builtStage = 2;
+        else if (progPct >= lowThreshold) sec.builtStage = 1;
+        else sec.builtStage = 0;
+        updateSectionVisuals(sec);
+    }
+
+    // Stage 6: Entrance gate (90% -> 100%)
+    plot.gateGrp.visible = progPct >= 90;
+    if (plot.gateGrp.visible) {
+        const gRatio = clamp((progPct - 90) / 10, 0, 1);
+        plot.gateGrp.scale.y = Math.max(0.2, gRatio);
+        const openAngle = (1 - gRatio) * 1.1;
+        plot.gateLeft.rotation.y = openAngle;
+        plot.gateRight.rotation.y = -openAngle;
+        plot.ownedBanner.visible = progPct >= 99.5;
+    }
+
+    plot.ring.visible = !plot.unlocked && progPct < 5;
+    if (plot.sign) plot.sign.visible = progPct < 90 && !plot.unlocked;
+}
+
+function resetPlotWalls(plot) {
+    if (!plot) return;
+    for (const sec of plot.wallSections) {
+        sec.hp = sec.maxHp;
+        sec.destroyed = false;
+        sec.builtStage = 0;
+        updateSectionVisuals(sec);
+    }
+    setKabzaPlotStageVisuals(plot, 0);
+}
+
+export function damageKabzaWallSection(sec, dmg, hitX, hitZ) {
+    const k = state.kabza;
+    if (!k || !sec || sec.destroyed || sec.builtStage === 0) return false;
+    sec.hp = Math.max(0, sec.hp - dmg);
+    const sx = hitX ?? sec.wx;
+    const sz = hitZ ?? sec.wz;
+    spawnBurst(sx, (sec.wy || 0) + 1.3, sz, '#b91c1c', 4, 5.5, 0.3);
+
+    if (sec.hp <= 0 && !sec.destroyed) {
+        sec.destroyed = true;
+        sfx.crash(true);
+        spawnBurst(sec.wx, (sec.wy || 0) + 1.4, sec.wz, '#7f1d1d', 12, 9, 0.55);
+        spawnComicPopup(sec.wx, (sec.wy || 0) + 2.8, sec.wz, '🧱 DEEWAR TOOT GAYI!', '#ef4444');
+        rajuSay(k, 'Saala, meri banayi deewar tod di! Jaldi maaro inko!', true);
+    }
+    updateSectionVisuals(sec);
+    return true;
+}
+
+export function damageRajuMistri(dmg, hitX, hitZ) {
+    const k = state.kabza;
+    if (!k || !k.raju || k.raju.hp <= 0) return;
+    const r = k.raju;
+    r.hp = Math.max(0, r.hp - dmg);
+    r.hurtFlash = 0.25;
+    spawnBurst(hitX ?? r.x, (r.y || 0) + 1.3, hitZ ?? r.z, '#ef4444', 5, 6, 0.28);
+    if (Math.random() < 0.45) {
+        rajuSay(k, pick([
+            'Arey bhaiya bachao! Mistri ko maar rahe hain!',
+            'Goli baad mein chalana, pehle deewar khadi hone do!',
+            'Haaye daiya! Mere ko goli lag rahi hai!'
+        ]));
+    }
+}
+
+function rajuSay(k, line, toastAlso = false) {
+    if (!k || !k.raju) return;
+    const now = state.time || 0;
+    if (now - (k.raju.lastLineAt || -99) < 2.2 && !toastAlso) return;
+    k.raju.lastLineAt = now;
+    spawnComicPopup(k.raju.x, (k.raju.y || 0) + 2.9, k.raju.z, line, '#fde047');
+    if (toastAlso) showToast(`👷 Raju Mistri: "${line}"`, '#facc15');
+}
+
+function createRajuMistri(plot) {
+    const { scene } = engine;
+    const rig = createHumanRig({
+        shirt: '#f97316',
+        pants: '#334155',
+        vest: '#facc15',
+        hat: '#eab308',
+        mustache: true,
+        role: 'raju'
+    });
+
+    // Overhead 3D HP bar above Raju's helmet
+    const barBg = new THREE.Mesh(
+        new THREE.PlaneGeometry(1.15, 0.16),
+        new THREE.MeshBasicMaterial({ color: '#0f172a', side: THREE.DoubleSide })
+    );
+    barBg.position.set(0, 2.38, 0);
+    const barFill = new THREE.Mesh(
+        new THREE.PlaneGeometry(1.08, 0.11),
+        new THREE.MeshBasicMaterial({ color: '#22c55e', side: THREE.DoubleSide })
+    );
+    barFill.position.set(0, 2.38, 0.01);
+    rig.root.add(barBg, barFill);
+
+    const startX = plot.x + 13.5;
+    const startZ = plot.z + 13.5;
+    const py = plot.y || 0;
+    rig.root.position.set(startX, py, startZ);
+    scene.add(rig.root);
+
+    return {
+        rig,
+        barBg,
+        barFill,
+        x: startX,
+        y: py,
+        z: startZ,
+        yaw: Math.PI * 0.75,
+        hp: 120,
+        maxHp: 120,
+        walkPhase: 0,
+        workPhase: 0,
+        hurtFlash: 0,
+        lastLineAt: -10,
+        coverX: plot.x - 4.5,
+        coverZ: plot.z + 3.2
+    };
 }
 
 export function startKabzaMission(plot) {
     if (!plot || plot.unlocked || state.kabza) return;
     state.lastKabzaPlot = plot;
-    setKabzaPlotStageVisuals(plot, 0);
+    resetPlotWalls(plot);
 
-    const jcb = spawnVehicle('jcb', plot.x + 11.5, plot.z + 11.5, Math.PI * 0.75, false);
+    const raju = createRajuMistri(plot);
     state.kabza = {
         plot,
-        jcb,
+        raju,
         progress: 0,
-        hp: 100,
-        maxHp: 100,
-        timer: 95.0,
         wave: 0,
-        waveCd: 2.2,
-        enemiesKilled: 0
+        waveActive: false,
+        bulldozer: null,
+        enemiesTotal: 0,
+        enemiesKilled: 0,
+        waveBannerCd: 0
     };
 
     sfx.tenderWin();
-    showToast('🚜 LAND KABZA STARTED! Hop into the JCB [F] and excavate the plot!', '#facc15');
-    setNews('BREAKING: Fixer deploys yellow JCB to illegally occupy vacant municipal plot!');
+    rajuSay(state.kabza, 'Bhai, zameen toh kabza kar lenge, bas mujhe zinda rehne dena!', true);
+    setNews('BREAKING: Lone contractor Raju Mistri begins illegal boundary wall construction on vacant plot!');
 }
 
-export function spawnKabzaEnemyWave(k) {
-    k.wave++;
-    const existing = state.npcs.filter(n => n.isKabzaEnemy && n.state !== 'DOWN' && n.hp > 0).length;
-    const maxAllowed = 6;
-    const toSpawn = Math.min(maxAllowed - existing, 2 + k.wave);
-    for (let i = 0; i < toSpawn; i++) {
-        const ang = rand(0, Math.PI * 2);
-        const sx = k.plot.x + Math.cos(ang) * rand(17, 23);
-        const sz = k.plot.z + Math.sin(ang) * rand(17, 23);
-        const n = spawnNpc('goon', sx, sz);
-        n.isKabzaEnemy = true;
-        n.kabzaPlot = k.plot;
-        n.hp = 60 + k.wave * 20;
-        n.maxHp = n.hp;
-        n.state = 'FIGHT';
+function getSafeSpawnPoint(plot, ang, minD = 34, maxD = 45) {
+    const px = state.player ? (state.player.vehicle ? state.player.vehicle.x : state.player.x) : plot.x;
+    const pz = state.player ? (state.player.vehicle ? state.player.vehicle.z : state.player.z) : plot.z;
+    for (let attempt = 0; attempt < 6; attempt++) {
+        const a = ang + attempt * 0.65;
+        const d = rand(minD, maxD);
+        const sx = plot.x + Math.cos(a) * d;
+        const sz = plot.z + Math.sin(a) * d;
+        if (dist2D(sx, sz, px, pz) > 18) return { x: sx, z: sz };
     }
-    const shouts = [
-        '⚠️ WAVE ' + k.wave + ': Angry Locals & Rival Goons rushing the plot!',
-        '⚠️ WAVE ' + k.wave + ': Plot Owners arrived with sticks!',
-        '⚠️ WAVE ' + k.wave + ': Demolition Squad incoming — DEFEND THE HOUSE!'
-    ];
-    showToast(shouts[(k.wave - 1) % shouts.length], '#f87171');
+    return { x: plot.x + Math.cos(ang) * maxD, z: plot.z + Math.sin(ang) * maxD };
+}
+
+function spawnKabzaAttacker(k, sx, sz, opts = {}) {
+    const n = spawnNpc('goon', sx, sz);
+    n.isKabzaEnemy = true;
+    n.kabzaPlot = k.plot;
+    n.kabzaWave = k.wave;
+    n.kabzaRole = opts.role || 'player'; // 'player' | 'raju' | 'saboteur'
+    n.hasGun = !!opts.hasGun;
+    n.hp = opts.hp || 75;
+    n.maxHp = n.hp;
+    n.state = 'FIGHT';
+    n.approachAngle = opts.approachAngle ?? rand(-Math.PI, Math.PI);
+    n.combatCircleDir = Math.random() < 0.5 ? 1 : -1;
+    if (n.rig && n.rig.gunMesh) n.rig.gunMesh.visible = n.hasGun;
+    if (n.rig && n.rig.lathiMesh) n.rig.lathiMesh.visible = !n.hasGun;
+    return n;
+}
+
+function spawnKabzaRideVehicle(k, kind, sx, sz, passengers = 1, hasGun = false) {
+    const yaw = Math.atan2(k.plot.x - sx, k.plot.z - sz);
+    const v = spawnVehicle(kind, sx, sz, yaw, false);
+    if (!v) return null;
+    v.isKabzaVehicle = true;
+    v.driver = 'KABZA_GOON';
+    v.kabzaPlot = k.plot;
+    v.kabzaPassengers = passengers;
+    v.kabzaHasGun = hasGun;
+    v.kabzaWave = k.wave;
+    v.dismounted = false;
+    return v;
+}
+
+function spawnKabzaWave(k, waveNum) {
+    k.wave = waveNum;
+    k.waveActive = true;
+    const baseAng = rand(0, Math.PI * 2);
+
+    if (waveNum === 1) {
+        // Wave 1 (0-25%): 2-3 local goons, 1 on bike + 2 on foot, melee
+        const pBike = getSafeSpawnPoint(k.plot, baseAng, 36, 44);
+        spawnKabzaRideVehicle(k, 'bike', pBike.x, pBike.z, 1, false);
+        for (let i = 0; i < 2; i++) {
+            const pt = getSafeSpawnPoint(k.plot, baseAng + (i + 1) * 1.8, 28, 36);
+            spawnKabzaAttacker(k, pt.x, pt.z, { role: i === 0 ? 'player' : 'raju', hasGun: false, hp: 70 });
+        }
+        showToast('⚠️ WAVE 1/5: Local goons arriving on bike & foot!', '#f87171');
+    } else if (waveNum === 2) {
+        // Wave 2 (25-50%): 4-5 rival gang (SUV + bike + foot), armed guns & flanking
+        const pSuv = getSafeSpawnPoint(k.plot, baseAng, 38, 46);
+        spawnKabzaRideVehicle(k, 'suv', pSuv.x, pSuv.z, 2, true);
+        const pBike = getSafeSpawnPoint(k.plot, baseAng + 2.2, 36, 44);
+        spawnKabzaRideVehicle(k, 'bike', pBike.x, pBike.z, 1, true);
+        const pFoot = getSafeSpawnPoint(k.plot, baseAng + 4.1, 30, 38);
+        spawnKabzaAttacker(k, pFoot.x, pFoot.z, { role: 'raju', hasGun: true, hp: 90 });
+        rajuSay(k, 'Goli baad mein chalana, pehle deewar khadi hone do!', true);
+        showToast('🔫 WAVE 2/5: Armed rival gang in SUV & bike flanking the plot!', '#f87171');
+    } else if (waveNum === 3) {
+        // Wave 3 (50-75%): 5 heavy armed attackers + wall saboteurs
+        for (let i = 0; i < 5; i++) {
+            const pt = getSafeSpawnPoint(k.plot, baseAng + i * (Math.PI * 2 / 5), 32, 42);
+            const role = i < 2 ? 'saboteur' : (i === 2 ? 'raju' : 'player');
+            spawnKabzaAttacker(k, pt.x, pt.z, { role, hasGun: true, hp: 110, approachAngle: i * 1.25 });
+        }
+        rajuSay(k, 'Saala, eent lagane bhi nahi de rahe! Deewar todne aa rahe hain!', true);
+        showToast('🔥 WAVE 3/5: Heavy armed gang targeting the boundary wall!', '#f87171');
+    } else if (waveNum === 4) {
+        // Wave 4 (75-90%): Bulldozer + 3 armed escorts
+        const pDozer = getSafeSpawnPoint(k.plot, baseAng, 40, 48);
+        const dYaw = Math.atan2(k.plot.x - pDozer.x, k.plot.z - pDozer.z);
+        const jcb = spawnVehicle('jcb', pDozer.x, pDozer.z, dYaw, false);
+        if (jcb) {
+            jcb.isKabzaVehicle = true;
+            jcb.isKabzaBulldozer = true;
+            jcb.driver = 'KABZA_BULLDOZER';
+            jcb.hp = 260;
+            jcb.maxHp = 260;
+            jcb.ramCd = 0;
+            jcb.kabzaPlot = k.plot;
+            k.bulldozer = jcb;
+        }
+        for (let i = 0; i < 3; i++) {
+            const pt = getSafeSpawnPoint(k.plot, baseAng + (i - 1) * 0.7, 34, 42);
+            spawnKabzaAttacker(k, pt.x, pt.z, { role: i === 0 ? 'raju' : 'player', hasGun: true, hp: 115 });
+        }
+        rajuSay(k, 'Bhai, bulldozer aa raha hai! Is baar toh gaya kaam se!', true);
+        showToast('🚜 WAVE 4/5: BULLDOZER & ARMED ESCORTS! Stop the JCB before it flattens the wall!', '#ef4444');
+    } else if (waveNum === 5) {
+        // Wave 5 (90-100%): Final intense assault from all directions (6 attackers)
+        for (let i = 0; i < 6; i++) {
+            const pt = getSafeSpawnPoint(k.plot, baseAng + i * (Math.PI * 2 / 6), 30, 42);
+            const role = i < 2 ? 'saboteur' : (i < 4 ? 'raju' : 'player');
+            spawnKabzaAttacker(k, pt.x, pt.z, { role, hasGun: true, hp: 125, approachAngle: i * 1.05 });
+        }
+        rajuSay(k, 'Aakhri hamla hai bhai! Sabko thok do, gate lagana hai!', true);
+        showToast('💀 WAVE 5/5: FINAL ASSAULT! Eliminate all attackers so Raju can finish the gate!', '#ef4444');
+    }
+}
+
+function countActiveKabzaEnemies(k) {
+    let count = 0;
+    for (const n of state.npcs) {
+        if (n.isKabzaEnemy && n.state !== 'DOWN' && n.hp > 0) count++;
+    }
+    for (const v of state.vehicles) {
+        if (v.isKabzaVehicle && !v.dismounted && !v.isKabzaBulldozer && v.hp > 0) {
+            count += v.kabzaPassengers || 1;
+        }
+    }
+    if (k.bulldozer && k.bulldozer.hp > 0) count += 1;
+    return count;
 }
 
 export function finishKabzaMission(success, reason) {
@@ -183,51 +582,72 @@ export function finishKabzaMission(success, reason) {
     const k = state.kabza;
     if (!k) return;
     state.kabza = null;
-    state.paperLeak = null;
     state.mapOpen = false;
     clearCustomWaypoint();
     if (ui.fullMapOverlay) ui.fullMapOverlay.classList.remove('visible');
     if (ui.kabzaHud) ui.kabzaHud.classList.remove('visible');
-    if (ui.paperHud) ui.paperHud.classList.remove('visible');
-    if (ui.paperPhoneCall) ui.paperPhoneCall.classList.remove('visible');
+    if (ui.kabzaPromptPill) ui.kabzaPromptPill.classList.remove('visible');
 
+    // Clean up all spawned enemies
     for (let i = state.npcs.length - 1; i >= 0; i--) {
         const n = state.npcs[i];
         if (n.isKabzaEnemy) {
-            scene.remove(n.rig.root);
+            if (n.rig && n.rig.root) scene.remove(n.rig.root);
             state.npcs.splice(i, 1);
         }
     }
 
+    // Clean up all spawned Kabza vehicles (bikes, SUVs, bulldozer)
+    for (let i = state.vehicles.length - 1; i >= 0; i--) {
+        const v = state.vehicles[i];
+        if (v.isKabzaVehicle) {
+            if (state.player && state.player.vehicle === v) {
+                state.player.vehicle = null;
+            }
+            if (v.root) scene.remove(v.root);
+            state.vehicles.splice(i, 1);
+        }
+    }
+
+    // Clean up Raju Mistri
+    if (k.raju && k.raju.rig && k.raju.rig.root) {
+        if (success) {
+            // Brief celebration popup at site before removing mission worker
+            spawnComicPopup(k.raju.x, (k.raju.y || 0) + 3.0, k.raju.z, 'Bas bhai, ab koi is zameen pe pair bhi nahi rakh sakta!', '#4ade80');
+        }
+        scene.remove(k.raju.rig.root);
+    }
+
     if (success) {
         k.plot.unlocked = true;
+        saveUnlockedPlot(k.plot.id);
         setKabzaPlotStageVisuals(k.plot, 100);
-        state.buildings.push({ x: k.plot.x, z: k.plot.z, hw: 5.8, hd: 4.8 });
+        state.buildings.push({ x: k.plot.x, z: k.plot.z, hw: 11.6, hd: 11.6 });
         buildBuildingSpatialGrid();
 
-        const reward = 35000;
+        const reward = 50000;
         state.cash += reward;
         state.stats.cashCollected += reward;
-        state.influence = clamp(state.influence + 18, 0, 100);
+        state.influence = clamp(state.influence + 22, 0, 100);
         sfx.tenderWin();
-        spawnBurst(k.plot.x, 3.0, k.plot.z, '#4ade80', 24, 12, 0.8);
-        setNews('MIRACLE CONSTRUCTION: Entire 3BHK villa built in 90 seconds on disputed land!');
+        spawnBurst(k.plot.x, (k.plot.y || 0) + 3.0, k.plot.z, '#4ade80', 24, 12, 0.8);
+        setNews('KABZA COMPLETE: Raju Mistri finishes fortress boundary wall & gate under heavy gunfire!');
 
         if (ui.kabzaResultModal) {
-            ui.kabzaResultTitle.textContent = '🏠 LAND KABZA COMPLETE!';
+            ui.kabzaResultTitle.textContent = '🧱 ZAMEEN PE KABZA COMPLETE!';
             ui.kabzaResultTitle.style.color = '#4ade80';
-            ui.kabzaResultDesc.textContent = `Property Unlocked! +₹${reward.toLocaleString()} Cash & +18% Reputation earned!`;
+            ui.kabzaResultDesc.textContent = `Raju Mistri: "Bas bhai, ab koi is zameen pe pair bhi nahi rakh sakta!" +₹${reward.toLocaleString()} Cash & +22% Influence!`;
             ui.kabzaRetryBtn.style.display = 'none';
             ui.kabzaResultModal.classList.add('visible');
         }
     } else {
-        setKabzaPlotStageVisuals(k.plot, 0);
+        resetPlotWalls(k.plot);
         sfx.wasted();
-        setNews('KABZA FOILED: Angry locals chase off JCB and flatten illegal foundation!');
+        setNews('KABZA FOILED: Rival gang & bulldozer flattened the boundary wall!');
         if (ui.kabzaResultModal) {
             ui.kabzaResultTitle.textContent = '💥 KABZA FAILED!';
             ui.kabzaResultTitle.style.color = '#ef4444';
-            ui.kabzaResultDesc.textContent = reason || 'The structure was destroyed before completion!';
+            ui.kabzaResultDesc.textContent = reason || 'Bhai, zameen haath se nikal gayi! Try again and protect Raju!';
             ui.kabzaRetryBtn.style.display = 'inline-block';
             ui.kabzaResultModal.classList.add('visible');
         }
@@ -248,6 +668,145 @@ export function tryStartKabza() {
     return false;
 }
 
+function pickRajuCoverSpot(k) {
+    const plot = k.plot;
+    // Find threat centroid (nearest living enemy or bulldozer)
+    let threatX = plot.x, threatZ = plot.z + 20, bestD = Infinity;
+    if (k.bulldozer && k.bulldozer.hp > 0) {
+        threatX = k.bulldozer.x;
+        threatZ = k.bulldozer.z;
+        bestD = dist2D(k.raju.x, k.raju.z, threatX, threatZ);
+    }
+    for (const n of state.npcs) {
+        if (!n.isKabzaEnemy || n.state === 'DOWN' || n.hp <= 0) continue;
+        const d = dist2D(k.raju.x, k.raju.z, n.x, n.z);
+        if (d < bestD) { bestD = d; threatX = n.x; threatZ = n.z; }
+    }
+
+    // Prefer hiding inside behind an intact built wall section farthest from threat
+    let bestSpot = { x: plot.x - 4.5, z: plot.z + 3.0 };
+    let bestScore = -Infinity;
+    for (const sec of plot.wallSections) {
+        if (sec.destroyed || sec.builtStage === 0) continue;
+        // 2m inside the wall section toward plot center
+        const cx = sec.wx + Math.sign(plot.x - sec.wx) * 2.2;
+        const cz = sec.wz + Math.sign(plot.z - sec.wz) * 2.2;
+        const score = dist2D(cx, cz, threatX, threatZ) + (sec.hp / sec.maxHp) * 5;
+        if (score > bestScore) {
+            bestScore = score;
+            bestSpot = { x: cx, z: cz };
+        }
+    }
+    if (bestScore === -Infinity) {
+        // Fallback to material stacks away from threat
+        const s1 = { x: plot.x - 5.5, z: plot.z + 4.2 };
+        const s2 = { x: plot.x + 5.5, z: plot.z - 4.0 };
+        bestSpot = dist2D(s1.x, s1.z, threatX, threatZ) >= dist2D(s2.x, s2.z, threatX, threatZ) ? s1 : s2;
+    }
+    return bestSpot;
+}
+
+function updateRajuMistri(k, dt, underThreat) {
+    const r = k.raju;
+    const plot = k.plot;
+    if (!r || r.hp <= 0) return;
+
+    let targetX = r.x;
+    let targetZ = r.z;
+    let moveSpd = 0;
+
+    if (underThreat) {
+        const cov = pickRajuCoverSpot(k);
+        targetX = cov.x;
+        targetZ = cov.z;
+        const dCov = dist2D(r.x, r.z, targetX, targetZ);
+
+        // Dodge away from any close enemy or incoming bulldozer
+        for (const n of state.npcs) {
+            if (n.isKabzaEnemy && n.state !== 'DOWN' && n.hp > 0 && dist2D(r.x, r.z, n.x, n.z) < 4.0) {
+                const angAway = Math.atan2(r.x - n.x, r.z - n.z);
+                targetX = clamp(r.x + Math.sin(angAway) * 5.0, plot.x - 9.5, plot.x + 9.5);
+                targetZ = clamp(r.z + Math.cos(angAway) * 5.0, plot.z - 9.5, plot.z + 9.5);
+            }
+        }
+        if (k.bulldozer && k.bulldozer.hp > 0 && dist2D(r.x, r.z, k.bulldozer.x, k.bulldozer.z) < 7.5) {
+            const angAway = Math.atan2(r.x - k.bulldozer.x, r.z - k.bulldozer.z);
+            targetX = clamp(r.x + Math.sin(angAway) * 6.0, plot.x - 9.5, plot.x + 9.5);
+            targetZ = clamp(r.z + Math.cos(angAway) * 6.0, plot.z - 9.5, plot.z + 9.5);
+        }
+
+        if (dCov > 0.9 || dist2D(r.x, r.z, targetX, targetZ) > 0.9) {
+            moveSpd = 6.0;
+            r.rig.pelvis.position.y = 0.94;
+        } else {
+            // Crouch behind cover
+            r.rig.pelvis.position.y = 0.74;
+        }
+    } else {
+        // Safe to build! Walk to current section being constructed
+        r.rig.pelvis.position.y = 0.96;
+        if (k.progress < 30) {
+            const cornerIdx = Math.floor((k.progress / 30) * 4) % 4;
+            const corners = [[-9.5, -9.5], [9.5, -9.5], [9.5, 9.5], [-9.5, 9.5]];
+            targetX = plot.x + corners[cornerIdx][0];
+            targetZ = plot.z + corners[cornerIdx][1];
+        } else if (k.progress < 90) {
+            const secIdx = clamp(Math.floor(((k.progress - 30) / 60) * plot.wallSections.length), 0, plot.wallSections.length - 1);
+            const sec = plot.wallSections[secIdx];
+            targetX = sec.wx + Math.sign(plot.x - sec.wx) * 1.6;
+            targetZ = sec.wz + Math.sign(plot.z - sec.wz) * 1.6;
+        } else {
+            targetX = plot.x;
+            targetZ = plot.z + 9.4;
+        }
+
+        const dWork = dist2D(r.x, r.z, targetX, targetZ);
+        if (dWork > 1.2) {
+            moveSpd = 4.6;
+        } else {
+            // Hammering / bricklaying animation
+            r.workPhase += dt * 11;
+            r.rig.armR.rotation.x = -0.9 + Math.sin(r.workPhase) * 0.65;
+            r.rig.armL.rotation.x = -0.45 + Math.cos(r.workPhase * 0.5) * 0.2;
+            if (Math.random() < dt * 2.8) {
+                spawnBurst(r.x + Math.sin(r.yaw) * 0.9, (r.y || 0) + 1.1, r.z + Math.cos(r.yaw) * 0.9, '#fbbf24', 2, 3.5, 0.25);
+            }
+        }
+    }
+
+    if (moveSpd > 0) {
+        const ang = Math.atan2(targetX - r.x, targetZ - r.z);
+        r.yaw = lerpAngle(r.yaw, ang, dt * 9);
+        r.x += Math.sin(r.yaw) * moveSpd * dt;
+        r.z += Math.cos(r.yaw) * moveSpd * dt;
+        r.walkPhase += dt * moveSpd * 2.1;
+        r.rig.legL.rotation.x = Math.sin(r.walkPhase) * 0.55;
+        r.rig.legR.rotation.x = -Math.sin(r.walkPhase) * 0.55;
+        r.rig.armL.rotation.x = -Math.sin(r.walkPhase) * 0.45;
+        r.rig.armR.rotation.x = Math.sin(r.walkPhase) * 0.45;
+    } else {
+        r.rig.legL.rotation.x *= Math.exp(-10 * dt);
+        r.rig.legR.rotation.x *= Math.exp(-10 * dt);
+        if (underThreat) {
+            r.rig.armL.rotation.x = -0.8;
+            r.rig.armR.rotation.x = -0.8;
+        }
+    }
+
+    r.rig.root.position.set(r.x, r.y || 0, r.z);
+    r.rig.root.rotation.y = r.yaw;
+
+    // Update 3D overhead HP bar
+    const hpRatio = clamp(r.hp / r.maxHp, 0, 1);
+    r.barFill.scale.x = Math.max(0.01, hpRatio);
+    r.barFill.position.x = -(1 - hpRatio) * 0.54;
+    r.barFill.material.color.set(hpRatio > 0.5 ? '#22c55e' : (hpRatio > 0.25 ? '#f59e0b' : '#ef4444'));
+    if (engine.camera) {
+        r.barBg.lookAt(engine.camera.position);
+        r.barFill.lookAt(engine.camera.position);
+    }
+}
+
 export function updateKabzaMission(dt) {
     const p = state.player;
     if (!p) return;
@@ -262,9 +821,10 @@ export function updateKabzaMission(dt) {
                 break;
             }
         }
+        const modalOpen = ui.kabzaResultModal && ui.kabzaResultModal.classList.contains('visible');
         if (ui.kabzaPromptPill) {
-            if (nearPlot) {
-                ui.kabzaPromptPill.textContent = `🏚️ ${nearPlot.name}: [E] or Tap to Start LAND KABZA!`;
+            if (nearPlot && !modalOpen) {
+                ui.kabzaPromptPill.textContent = `[E] KABZA KARO — ZAMEEN KABZA (${nearPlot.name})`;
                 ui.kabzaPromptPill.classList.add('visible');
             } else {
                 ui.kabzaPromptPill.classList.remove('visible');
@@ -276,57 +836,70 @@ export function updateKabzaMission(dt) {
 
     if (ui.kabzaPromptPill) ui.kabzaPromptPill.classList.remove('visible');
     const k = state.kabza;
-    k.timer = Math.max(0, k.timer - dt);
+    const enemiesLeft = countActiveKabzaEnemies(k);
+    const bulldozerAlive = !!(k.bulldozer && k.bulldozer.hp > 0);
+    const underThreat = k.waveActive && (enemiesLeft > 0 || bulldozerAlive);
 
-    const v = p.vehicle;
-    const inJcbOnPlot = !!(v && v.kind === 'jcb' && dist2D(v.x, v.z, k.plot.x, k.plot.z) < 16.5);
-    const activelyMoving = inJcbOnPlot && (Math.hypot(v.vx, v.vz) > 1.0 || keys['KeyW'] || keys['KeyS'] || keys['KeyA'] || keys['KeyD'] || joy.active);
-
-    if (activelyMoving) {
-        k.progress = Math.min(100, k.progress + dt * 4.4);
-        if (v.scoop) {
-            v.scoop.rotation.x = -0.22 + Math.sin(state.time * 7.5) * 0.42;
-        }
-        if (Math.random() < dt * 7) {
-            spawnBurst(v.x + Math.sin(v.yaw) * 2.5, 0.5, v.z + Math.cos(v.yaw) * 2.5, '#d97706', 3, 4.5, 0.4);
+    // Clear active wave only when every attacker & bulldozer is eliminated
+    if (k.waveActive && enemiesLeft === 0 && !bulldozerAlive) {
+        k.waveActive = false;
+        k.bulldozer = null;
+        if (k.wave < 5) {
+            showToast(`✅ Wave ${k.wave}/5 cleared! Raju Mistri is back to building!`, '#4ade80');
+            rajuSay(k, 'Shabash bhai! Ab jaldi se aage ki deewar banata hoon!');
+        } else {
+            showToast('✅ Final assault cleared! Raju Mistri is finishing the main gate!', '#4ade80');
         }
     }
 
+    // Construction progresses ONLY when safe (no active wave enemies)
+    if (!underThreat) {
+        const nextGate = k.wave < 5 ? WAVE_THRESHOLDS[k.wave] : 100;
+        const buildRate = k.progress < 30 ? 4.2 : 3.4;
+        k.progress = Math.min(nextGate, k.progress + dt * buildRate);
+
+        if (k.wave < 5 && k.progress >= WAVE_THRESHOLDS[k.wave]) {
+            spawnKabzaWave(k, k.wave + 1);
+        }
+    }
+
+    updateRajuMistri(k, dt, underThreat);
     setKabzaPlotStageVisuals(k.plot, k.progress);
 
-    k.waveCd -= dt;
-    if (k.waveCd <= 0 && k.wave < 3) {
-        spawnKabzaEnemyWave(k);
-        k.waveCd = 24.0;
-    } else if (k.progress >= 35 && k.wave < 2) {
-        spawnKabzaEnemyWave(k);
-        k.waveCd = 22.0;
-    } else if (k.progress >= 70 && k.wave < 3) {
-        spawnKabzaEnemyWave(k);
-        k.waveCd = 25.0;
-    }
+    const wallIntegrity = getKabzaWallIntegrity(k.plot);
 
-    const enemiesLeft = state.npcs.filter(n => n.isKabzaEnemy && n.state !== 'DOWN' && n.hp > 0).length;
-
+    // Update Mission HUD
     if (ui.kabzaHud) {
         ui.kabzaHud.classList.add('visible');
-        const stageName = k.progress < 25 ? 'Clearing Land' : (k.progress < 50 ? 'Laying Foundation' : (k.progress < 95 ? 'Raising Walls' : 'Finishing Roof'));
-        const statusIcon = activelyMoving ? '🚜' : '⏸️ PAUSED (Drive JCB!)';
-        ui.kabzaStageLbl.textContent = `${statusIcon} ${stageName} (${Math.round(k.progress)}%)`;
-        const mins = Math.floor(k.timer / 60);
-        const secs = Math.floor(k.timer % 60);
-        ui.kabzaTimerLbl.textContent = `${mins}:${secs < 10 ? '0' : ''}${secs}`;
-        ui.kabzaProgFill.style.width = `${k.progress}%`;
-        ui.kabzaHpFill.style.width = `${Math.max(0, (k.hp / k.maxHp) * 100)}%`;
-        ui.kabzaEnemiesLbl.textContent = `Enemies: ${enemiesLeft}`;
+        if (ui.kabzaStageLbl) ui.kabzaStageLbl.textContent = 'MISSION: ZAMEEN PE KABZA';
+        if (ui.kabzaWaveLbl) ui.kabzaWaveLbl.textContent = `WAVE ${Math.max(1, k.wave)}/5`;
+        if (ui.kabzaTimerLbl) ui.kabzaTimerLbl.textContent = `${Math.round(k.progress)}%`;
+        if (ui.kabzaProgFill) ui.kabzaProgFill.style.width = `${k.progress}%`;
+        if (ui.kabzaWallLbl) ui.kabzaWallLbl.textContent = `${wallIntegrity}%`;
+        if (ui.kabzaHpFill) ui.kabzaHpFill.style.width = `${wallIntegrity}%`;
+        if (ui.kabzaRajuLbl) ui.kabzaRajuLbl.textContent = `${Math.ceil(k.raju.hp)} HP`;
+        if (ui.kabzaRajuFill) ui.kabzaRajuFill.style.width = `${clamp((k.raju.hp / k.raju.maxHp) * 100, 0, 100)}%`;
+        if (ui.kabzaEnemiesLbl) ui.kabzaEnemiesLbl.textContent = `ENEMIES: ${enemiesLeft}`;
+        if (ui.kabzaObjLbl) {
+            if (bulldozerAlive) ui.kabzaObjLbl.textContent = 'OBJECTIVE: DESTROY BULLDOZER & ESCORTS';
+            else if (underThreat) ui.kabzaObjLbl.textContent = 'OBJECTIVE: ELIMINATE ALL ATTACKERS';
+            else if (k.progress >= 90) ui.kabzaObjLbl.textContent = 'OBJECTIVE: PROTECT RAJU (FINISHING GATE)';
+            else ui.kabzaObjLbl.textContent = 'OBJECTIVE: PROTECT RAJU WHILE HE BUILDS';
+        }
     }
 
-    if (k.hp <= 0) {
-        finishKabzaMission(false, 'Hostile locals demolished your unfinished structure!');
-    } else if (k.timer <= 0) {
-        finishKabzaMission(false, 'Time ran out before the house was completed!');
-    } else if (k.progress >= 100) {
+    // Failure checks
+    if (k.raju.hp <= 0) {
+        finishKabzaMission(false, 'Raju Mistri got knocked out! Without the mistri, no wall can be built!');
+        return;
+    }
+    if (wallIntegrity <= 0) {
+        finishKabzaMission(false, 'The entire boundary wall was demolished! Plot lost!');
+        return;
+    }
+
+    // Completion check (strictly requires all 5 waves cleared, 0 enemies, Raju alive, 100%)
+    if (k.wave === 5 && !k.waveActive && enemiesLeft === 0 && !bulldozerAlive && k.progress >= 100 && wallIntegrity > 0) {
         finishKabzaMission(true);
     }
 }
-

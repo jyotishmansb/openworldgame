@@ -2,14 +2,17 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.164.1/build/three.m
 import { engine, state } from '../core/State.js';
 import { ui } from '../ui/DOM.js';
 
-export function showToast(msg, color = '#fef08a') {
+export function showToast(msg, color = '#facc15') {
+    if (!ui.toastFeed) return;
+    while (ui.toastFeed.children.length >= 4) {
+        ui.toastFeed.firstElementChild.remove();
+    }
     const el = document.createElement('div');
     el.className = 'toast';
-    el.style.color = color;
-    el.style.borderColor = color;
+    el.style.setProperty('--toast-accent', color);
     el.textContent = msg;
     ui.toastFeed.appendChild(el);
-    setTimeout(() => el.remove(), 1800);
+    setTimeout(() => el.remove(), 2200);
 }
 
 export function setNews(headline) {

@@ -5,6 +5,7 @@ import { ui } from '../ui/DOM.js';
 import { showToast } from '../ui/Notifications.js';
 import { updateWeaponUI } from '../ui/HUD.js';
 import { resetHumanRigPose } from '../entities/HumanRig.js';
+import { finishKabzaMission } from '../missions/KabzaMission.js';
 import { engine, state } from '../core/State.js';
 
 export function isSandRunActive() {
@@ -103,6 +104,11 @@ export function knockBarricade(b, vx, vz, vy = 8) {
 
 export function triggerRecovery(type) {
     if (state.mode !== 'PLAYING') return;
+    if (state.kabza) {
+        finishKabzaMission(false, type === 'BUSTED'
+            ? 'Police arrested you mid-kabza! Plot lost!'
+            : 'You got knocked out before the kabza was completed!');
+    }
     const { scene } = engine;
     state.mode = 'RECOVERING';
     try {

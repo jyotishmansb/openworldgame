@@ -8,6 +8,7 @@ import { resolveVehicleCollision, stepVehicleImpactMotion } from '../systems/Veh
 import { spawnVehicle } from '../entities/VehicleManager.js';
 import { spawnNpc } from '../npc/NPCManager.js';
 import { addHeat, isSandRunActive, isPaperLeakActive, knockBarricade } from '../police/WantedSystem.js';
+import { damageKabzaWallSection } from '../missions/KabzaMission.js';
 import { engine, state } from '../core/State.js';
 
 export function updateTrafficAndPoliceVehicles(dt, px, py, pz) {
@@ -78,6 +79,71 @@ export function updateTrafficAndPoliceVehicles(dt, px, py, pz) {
                 v.vz = lerp(v.vz, Math.cos(v.yaw) * spd, dt * 4.5);
             } else {
                 v.vx *= Math.pow(0.08, dt); v.vz *= Math.pow(0.08, dt);
+            }
+        } else if (v.driver === 'KABZA_GOON' && state.kabza) {
+            const kp = state.kabza.plot;
+            const dToPlot = dist2D(v.x, v.z, kp.x, kp.z);
+            const dToP = dist2D(v.x, v.z, px, pz);
+            if ((dToPlot < 19.5 || dToP < 11.5) && !v.dismounted) {
+                v.dismounted = true;
+                v.driver = 'PARKED';
+                v.vx = 0; v.vz = 0;
+                const count = v.kabzaPassengers || 1;
+                for (let gi = 0; gi < count; gi++) {
+                    const mg = spawnNpc('goon', v.x + (gi - 0.5) * 2.5, v.z + 2.2);
+                    mg.isKabzaEnemy = true;
+                    mg.kabzaPlot = kp;
+                    mg.kabzaWave = v.kabzaWave || state.kabza.wave;
+                    mg.kabzaRole = gi === 0 ? 'player' : 'raju';
+                    mg.hasGun = !!v.kabzaHasGun;
+                    mg.hp = v.kabzaHasGun ? 90 : 75;
+                    mg.maxHp = mg.hp;
+                    mg.state = 'FIGHT';
+                    if (mg.rig && mg.rig.gunMesh) mg.rig.gunMesh.visible = mg.hasGun;
+                    if (mg.rig && mg.rig.lathiMesh) mg.rig.lathiMesh.visible = !mg.hasGun;
+                }
+            } else {
+                const angK = Math.atan2(kp.x - v.x, kp.z - v.z);
+                v.yaw = lerpAngle(v.yaw, angK, dt * 4.5);
+                const spdK = v.kind === 'bike' ? 24 : 20;
+                v.vx = lerp(v.vx, Math.sin(v.yaw) * spdK, dt * 4.5);
+                v.vz = lerp(v.vz, Math.cos(v.yaw) * spdK, dt * 4.5);
+            }
+        } else if (v.driver === 'KABZA_BULLDOZER' && state.kabza) {
+            if (v.hp <= 0) {
+                v.dead = true;
+                v.driver = 'PARKED';
+                v.vx = 0; v.vz = 0;
+                sfx.explosion();
+                spawnBurst(v.x, (v.y || 0) + 1.5, v.z, '#f97316', 18, 12, 0.7);
+                spawnComicPopup(v.x, (v.y || 0) + 3.2, v.z, '💥 BULLDOZER TABAH!', '#4ade80');
+            } else {
+                if (v.ramCd > 0) v.ramCd = Math.max(0, v.ramCd - dt);
+                const kp = state.kabza.plot;
+                let targetSec = null;
+                let bestD = Infinity;
+                for (const sec of kp.wallSections) {
+                    if (sec.builtStage > 0 && !sec.destroyed) {
+                        const ds = dist2D(v.x, v.z, sec.wx, sec.wz);
+                        if (ds < bestD) { bestD = ds; targetSec = sec; }
+                    }
+                }
+                const tx = targetSec ? targetSec.wx : kp.x;
+                const tz = targetSec ? targetSec.wz : kp.z;
+                const angD = Math.atan2(tx - v.x, tz - v.z);
+                v.yaw = lerpAngle(v.yaw, angD, dt * 3.2);
+                const spdD = v.ramCd > 0.8 ? -4.5 : (v.ramCd > 0 ? 5.0 : 11.5);
+                v.vx = lerp(v.vx, Math.sin(v.yaw) * spdD, dt * 3.8);
+                v.vz = lerp(v.vz, Math.cos(v.yaw) * spdD, dt * 3.8);
+                if (v.scoop) v.scoop.rotation.x = -0.25 + Math.sin(state.time * 6) * 0.25;
+
+                if (targetSec && bestD < 3.4 && v.ramCd <= 0) {
+                    v.ramCd = 1.85;
+                    sfx.crash(true);
+                    state.shake = Math.max(state.shake, 0.35);
+                    damageKabzaWallSection(targetSec, rand(26, 36), v.x, v.z);
+                    spawnBurst(targetSec.wx, (targetSec.wy || 0) + 1.2, targetSec.wz, '#d97706', 10, 8, 0.45);
+                }
             }
         } else if (v.driver === 'POLICE') {
             if (!jammed && v.stunTimer <= 0) {

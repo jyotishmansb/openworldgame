@@ -6,6 +6,7 @@ import { flipBillboard } from '../utils/Textures.js';
 import { spawnBurst } from '../systems/Pools.js';
 import { pointInBuilding, sampleFlyoverSurface } from '../systems/Collision.js';
 import { addHeat, damagePlayer, damageVehicle, knockBarricade } from '../police/WantedSystem.js';
+import { damageKabzaWallSection, damageRajuMistri } from '../missions/KabzaMission.js';
 import { MEDIA_INCIDENT_WEIGHTS, reportMediaIncident } from '../missions/PaperLeakMission.js';
 import { spillSandCargo } from '../missions/SandMining.js';
 import { hitNpc, alertNpcsToGunfire } from '../npc/NPCBehavior.js';
@@ -194,8 +195,29 @@ export function updateBullets(dt) {
                 }
             }
         } else {
+            if (state.kabza) {
+                const kp = state.kabza.plot;
+                for (const sec of kp.wallSections) {
+                    if (sec.builtStage > 0 && !sec.destroyed) {
+                        const halfW = sec.axis === 'x' ? sec.len * 0.5 : 0.7;
+                        const halfD = sec.axis === 'z' ? sec.len * 0.5 : 0.7;
+                        if (Math.abs(b.x - sec.wx) < halfW && Math.abs(b.z - sec.wz) < halfD) {
+                            damageKabzaWallSection(sec, 5, b.x, b.z);
+                            sfx.bulletRicochet();
+                            hit = true;
+                            break;
+                        }
+                    }
+                }
+                const raju = state.kabza.raju;
+                if (!hit && raju && raju.hp > 0 && dist2D(b.x, b.z, raju.x, raju.z) < 1.15) {
+                    damageRajuMistri(8, b.x, b.z);
+                    sfx.scream();
+                    hit = true;
+                }
+            }
             const p = state.player;
-            if (p && p.invuln <= 0) {
+            if (!hit && p && p.invuln <= 0) {
                 const px = p.vehicle ? p.vehicle.x : p.x;
                 const pz = p.vehicle ? p.vehicle.z : p.z;
                 if (dist2D(b.x, b.z, px, pz) < (p.vehicle ? p.vehicle.spec.radius + 0.3 : 1.3)) {

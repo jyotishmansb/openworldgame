@@ -200,19 +200,22 @@ canvas#webglCanvas {
 
 .status-pill {
     display: none;
-    border: 2.5px solid #0f172a;
-    box-shadow: 3px 3px 0 #0f172a;
-    border-radius: 999px;
-    padding: 4px 13px;
-    font-weight: 900;
-    font-size: 0.76rem;
-    letter-spacing: 0.4px;
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    box-shadow: 0 8px 22px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+    border-radius: 12px;
+    padding: 6px 15px;
+    font-weight: 700;
+    font-size: 0.8rem;
+    letter-spacing: 0.25px;
+    transition: transform 0.16s ease, box-shadow 0.16s ease;
 }
 
 .status-pill.visible {
     display: inline-flex;
     align-items: center;
-    gap: 5px;
+    gap: 6px;
 }
 
 #rallyPill {
@@ -487,7 +490,8 @@ canvas#webglCanvas {
     border: 2.5px solid #facc15;
     border-radius: 12px;
     padding: 8px 12px;
-    min-width: 265px;
+    min-width: 285px;
+    max-width: 320px;
     box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
     margin-top: 6px;
 }
@@ -499,31 +503,41 @@ canvas#webglCanvas {
 .kabza-row {
     display: flex;
     justify-content: space-between;
+    gap: 8px;
     font-size: 11px;
     font-weight: 900;
     color: #fef08a;
-    margin-bottom: 4px;
+    margin-bottom: 3px;
 }
 
 .kabza-track {
     width: 100%;
-    height: 8px;
+    height: 7px;
     background: #1e293b;
     border-radius: 5px;
     overflow: hidden;
-    margin-bottom: 6px;
+    margin-bottom: 5px;
 }
 
 #kabzaProgFill {
     width: 0%;
     height: 100%;
     background: linear-gradient(90deg, #f59e0b, #facc15);
+    transition: width 0.15s ease-out;
 }
 
 #kabzaHpFill {
     width: 100%;
     height: 100%;
     background: linear-gradient(90deg, #ef4444, #22c55e);
+    transition: width 0.15s ease-out;
+}
+
+#kabzaRajuFill {
+    width: 100%;
+    height: 100%;
+    background: linear-gradient(90deg, #f97316, #38bdf8);
+    transition: width 0.15s ease-out;
 }
 
 #sandHud {
@@ -591,16 +605,19 @@ canvas#webglCanvas {
 #haftaDialogue {
     display: none;
     margin-top: 6px;
-    padding: 7px 14px;
-    border-radius: 10px;
-    background: rgba(15, 23, 42, 0.92);
-    border: 2px solid #facc15;
-    color: #ffffff;
-    font-size: 0.85rem;
+    padding: 9px 18px;
+    border-radius: 12px;
+    background: linear-gradient(135deg, rgba(15, 23, 42, 0.88), rgba(30, 41, 59, 0.82));
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    border-left: 4px solid #facc15;
+    color: #f8fafc;
+    font-size: 0.86rem;
     font-weight: 700;
-    max-width: 420px;
+    max-width: 440px;
     text-align: center;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.46), inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 
 #haftaDialogue.visible {
@@ -1059,42 +1076,48 @@ canvas#radarCanvas {
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 5px;
+    gap: 7px;
     pointer-events: none;
     z-index: 18;
+    max-width: min(92vw, 460px);
 }
 
 .toast {
-    background: rgba(15, 23, 42, 0.92);
-    color: #fef08a;
-    border: 2px solid #facc15;
-    border-radius: 999px;
-    padding: 4px 14px;
-    font-weight: 900;
-    font-size: 0.82rem;
-    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.4);
-    animation: toastAnim 1.75s forwards ease-out;
+    background: linear-gradient(135deg, rgba(15, 23, 42, 0.86), rgba(30, 41, 59, 0.78));
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    color: #f8fafc;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-left: 4px solid var(--toast-accent, #facc15);
+    border-radius: 12px;
+    padding: 8px 16px;
+    font-weight: 700;
+    font-size: 0.84rem;
+    letter-spacing: 0.2px;
+    text-align: center;
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    animation: toastAnim 2.15s forwards cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 @keyframes toastAnim {
     0% {
         opacity: 0;
-        transform: translateY(8px) scale(0.92);
+        transform: translateY(10px) scale(0.95);
     }
 
-    14% {
+    12% {
         opacity: 1;
         transform: translateY(0) scale(1);
     }
 
-    78% {
+    82% {
         opacity: 1;
-        transform: translateY(-4px);
+        transform: translateY(-2px) scale(1);
     }
 
     100% {
         opacity: 0;
-        transform: translateY(-18px);
+        transform: translateY(-14px) scale(0.97);
     }
 }
 
