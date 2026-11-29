@@ -90,8 +90,8 @@ function completeHaftaPayment(shop, amount, line) {
     showShopDialogue(line, '#4ade80');
     showToast(`💰 + ₹${amount.toLocaleString()} HAFTA collected from ${SHOP_LABELS[shop.type] || 'Shop'}!`, '#4ade80');
 
-    if (shop.keeperRig && shop.keeperRig.rig) {
-        shop.keeperRig.rig.rightArm.rotation.x = -1.2;
+    if (shop.keeperRig && shop.keeperRig.armR) {
+        shop.keeperRig.armR.rotation.x = -1.2;
     }
 }
 
@@ -323,8 +323,8 @@ export function updateHaftaVasuli(dt) {
     }
 
     // Idle animation for nearby shopkeeper
-    if (shop.keeperRig && shop.keeperRig.rig && shop.keeperRig.root.visible) {
-        shop.keeperRig.rig.torso.rotation.y = Math.sin(state.time * 2.0 + shop.x) * 0.12;
+    if (shop.keeperRig && shop.keeperRig.torso && shop.keeperRig.root.visible) {
+        shop.keeperRig.torso.rotation.y = Math.sin(state.time * 2.0 + shop.x) * 0.12;
     }
 
     const amt = HAFTA_AMOUNTS[shop.type] || 600;

@@ -226,8 +226,20 @@ export function renderRadar(px, pz, pyaw) {
     if (state.paperSites) {
         const ps = state.paperSites;
         const pl = state.paperLeak;
-        const tx = pl ? (pl.useSideGate ? ps.sideX : ps.mainX) : ps.pressX;
-        const tz = pl ? (pl.useSideGate ? ps.sideZ : ps.pressZ) : ps.pressZ;
+        if (pl && pl.route && pl.route.length > 0) {
+            radarCtx.save();
+            radarCtx.strokeStyle = '#a855f7';
+            radarCtx.lineWidth = 2.4;
+            radarCtx.beginPath();
+            radarCtx.moveTo(cx, cy);
+            for (let ri = pl.routeIdx; ri < pl.route.length; ri++) {
+                radarCtx.lineTo(toX(pl.route[ri].x), toY(pl.route[ri].z));
+            }
+            radarCtx.stroke();
+            radarCtx.restore();
+        }
+        const tx = pl && pl.collectorLoc ? pl.collectorLoc.x : ps.pressX;
+        const tz = pl && pl.collectorLoc ? pl.collectorLoc.z : ps.pressZ;
         let wx = toX(tx) - cx, wz = toY(tz) - cy;
         const wd = Math.hypot(wx, wz);
         const maxR = cx - 9;
@@ -237,7 +249,7 @@ export function renderRadar(px, pz, pyaw) {
             radarCtx.strokeStyle = '#ffffff';
             radarCtx.lineWidth = 1.5;
             radarCtx.beginPath();
-            radarCtx.arc(cx + wx, cy + wz, pl ? 5.5 : 4.2, 0, Math.PI * 2);
+            radarCtx.arc(cx + wx, cy + wz, pl ? (5.5 + Math.sin(state.time * 8) * 1.2) : 4.2, 0, Math.PI * 2);
             radarCtx.fill();
             radarCtx.stroke();
         }
@@ -477,17 +489,35 @@ export function renderFullMap() {
 
     if (state.paperSites) {
         const ps = state.paperSites;
+        const pl = state.paperLeak;
         const px1 = toMx(ps.pressX), pz1 = toMz(ps.pressZ);
         fullMapCtx.fillStyle = '#a855f7';
         fullMapCtx.beginPath(); fullMapCtx.arc(px1, pz1, 6.5, 0, Math.PI * 2); fullMapCtx.fill();
         fullMapCtx.fillStyle = '#e9d5ff';
         fullMapCtx.fillText('Exam Press', px1, pz1 - 9);
 
-        const cx1 = toMx(ps.mainX), cz1 = toMz(ps.mainZ);
-        fullMapCtx.fillStyle = '#38bdf8';
-        fullMapCtx.beginPath(); fullMapCtx.arc(cx1, cz1, 6.5, 0, Math.PI * 2); fullMapCtx.fill();
-        fullMapCtx.fillStyle = '#bae6fd';
-        fullMapCtx.fillText('Coaching', cx1, cz1 - 9);
+        if (pl && pl.route && pl.route.length > 0) {
+            fullMapCtx.save();
+            fullMapCtx.strokeStyle = '#a855f7';
+            fullMapCtx.lineWidth = 3.0;
+            fullMapCtx.beginPath();
+            for (let ri = pl.routeIdx; ri < pl.route.length; ri++) {
+                const rx = toMx(pl.route[ri].x), rz = toMz(pl.route[ri].z);
+                if (ri === pl.routeIdx) fullMapCtx.moveTo(rx, rz);
+                else fullMapCtx.lineTo(rx, rz);
+            }
+            fullMapCtx.stroke();
+            fullMapCtx.restore();
+        }
+        if (pl && pl.collectorLoc) {
+            const cx1 = toMx(pl.collectorLoc.x), cz1 = toMz(pl.collectorLoc.z);
+            fullMapCtx.fillStyle = '#22c55e';
+            fullMapCtx.strokeStyle = '#ffffff';
+            fullMapCtx.lineWidth = 2.0;
+            fullMapCtx.beginPath(); fullMapCtx.arc(cx1, cz1, 8, 0, Math.PI * 2); fullMapCtx.fill(); fullMapCtx.stroke();
+            fullMapCtx.fillStyle = '#86efac';
+            fullMapCtx.fillText('Paper Collector', cx1, cz1 - 11);
+        }
     }
 
     if (state.mission) {

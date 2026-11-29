@@ -3,6 +3,7 @@ import { sfx } from '../systems/Audio.js';
 import { spawnBurst } from './Pools.js';
 import { spawnComicPopup } from '../ui/Notifications.js';
 import { addHeat, isPaperLeakActive } from '../police/WantedSystem.js';
+import { MEDIA_INCIDENT_WEIGHTS, reportMediaIncident } from '../missions/PaperLeakMission.js';
 import { state } from '../core/State.js';
 
 // 2D Oriented Bounding Box SAT overlap test (zero allocations)
@@ -230,9 +231,15 @@ export function resolveVehicleCollision(a, b, isPlayerInvolved) {
             spawnBurst(midX, Math.max(a.y, b.y) + 0.7, midZ, '#cbd5e1', 5, 6, 0.4);
         }
 
-        if (isPaperLeakActive()) {
-            state.paperLeak.mediaAttention = Math.min(100, state.paperLeak.mediaAttention + 10);
-        } else {
+        if (isPaperLeakActive() && closingSpd > 6.5) {
+            const isMajor = closingSpd > 15 || heavyCrash;
+            reportMediaIncident(
+                isMajor ? 'MAJOR_COLLISION' : 'MINOR_COLLISION',
+                midX, midZ,
+                isMajor ? MEDIA_INCIDENT_WEIGHTS.MAJOR_COLLISION : MEDIA_INCIDENT_WEIGHTS.MINOR_COLLISION,
+                isMajor ? 'Major public traffic crash caught by witnesses!' : 'Traffic collision spotted during paper delivery!'
+            );
+        } else if (!isPaperLeakActive()) {
             const other = a === state.player.vehicle ? b : a;
             if (other && !other.isSandRival && closingSpd > 8) {
                 addHeat(other.isPolicePatrol ? 10 : 3);

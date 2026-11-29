@@ -6,6 +6,7 @@ import { flipBillboard } from '../utils/Textures.js';
 import { spawnBurst } from '../systems/Pools.js';
 import { pointInBuilding, sampleFlyoverSurface } from '../systems/Collision.js';
 import { addHeat, damagePlayer, damageVehicle, knockBarricade } from '../police/WantedSystem.js';
+import { MEDIA_INCIDENT_WEIGHTS, reportMediaIncident } from '../missions/PaperLeakMission.js';
 import { spillSandCargo } from '../missions/SandMining.js';
 import { hitNpc, alertNpcsToGunfire } from '../npc/NPCBehavior.js';
 import { engine, _bulletPool, shockwaves, state } from '../core/State.js';
@@ -98,6 +99,7 @@ export function detonateBomb(bx, by, bz) {
         }
     }
 
+    reportMediaIncident('EXPLOSION', bx, bz, MEDIA_INCIDENT_WEIGHTS.EXPLOSION, 'Public explosion exposed your getaway!');
     addHeat(25);
 }
 

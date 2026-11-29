@@ -11,7 +11,7 @@ import { setTipperCrashHandler, setShopImpactHandler } from './systems/Collision
 import { spillSandCargo, triggerHydraulicSandDump } from './missions/SandMining.js';
 import { tryOfficeBribe } from './missions/BribeOffices.js';
 import { startKabzaMission, tryStartKabza } from './missions/KabzaMission.js';
-import { tryStartOrDeliverPaperLeak } from './missions/PaperLeakMission.js';
+import { startPaperLeakMission, tryStartOrDeliverPaperLeak } from './missions/PaperLeakMission.js';
 import { tryEatChaiSamosa } from './world/ChaiStalls.js';
 import { tryCollectHafta, loadHaftaProgress, resetHaftaProgress } from './missions/HaftaVasuli.js';
 import { handleShopVehicleImpact } from './world/DestructibleShops.js';
@@ -371,7 +371,10 @@ if (ui.kabzaCloseBtn) {
 if (ui.kabzaRetryBtn) {
     ui.kabzaRetryBtn.addEventListener('click', () => {
         ui.kabzaResultModal.classList.remove('visible');
-        if (state.lastKabzaPlot && !state.lastKabzaPlot.unlocked) {
+        if (state.lastFailedMission === 'PAPER_LEAK') {
+            state.lastFailedMission = null;
+            startPaperLeakMission();
+        } else if (state.lastKabzaPlot && !state.lastKabzaPlot.unlocked) {
             startKabzaMission(state.lastKabzaPlot);
         }
     });

@@ -9,6 +9,7 @@ import { pointInsideBuilding, pushOutOfBuildings, sampleFlyoverSurface } from '.
 import { resetHumanRigPose } from '../entities/HumanRig.js';
 import { spawnNpc } from './NPCManager.js';
 import { addHeat, clearWantedStars, damagePlayer, damageVehicle, isSandRunActive, triggerRecovery } from '../police/WantedSystem.js';
+import { MEDIA_INCIDENT_WEIGHTS, reportMediaIncident } from '../missions/PaperLeakMission.js';
 import { checkBrawlMissionComplete } from '../missions/MissionManager.js';
 import { engine, state } from '../core/State.js';
 
@@ -72,6 +73,11 @@ export function hitNpc(n, dmg, kbx, kbz, isHeavy = false, attackType = 'punch') 
 
     n.hp -= dmg;
     n.hitFlash = 0.22;
+    if (n.role === 'cop') {
+        reportMediaIncident('FIGHTING_POLICE', n.x, n.z, MEDIA_INCIDENT_WEIGHTS.FIGHTING_POLICE, 'Fighting a police officer in public!');
+    } else {
+        reportMediaIncident('PUBLIC_FIGHT', n.x, n.z, MEDIA_INCIDENT_WEIGHTS.PUBLIC_FIGHT, 'Public street fight caught on camera!');
+    }
     const kbMag = Math.hypot(kbx, kbz);
 
     if (isHeavy || n.hp <= 0 || kbMag > 7.0) {
@@ -389,14 +395,18 @@ export function updateNpcs(dt, px, py, pz) {
                     pv.vz *= 0.82;
                 }
 
-                addHeat(pvSpd > 14 ? 18 : 10);
+                if (n.isPaperRally) {
+                    reportMediaIncident('PUBLIC_FIGHT', n.x, n.z, 25, 'Plowed through a public rally crowd!');
+                } else {
+                    addHeat(pvSpd > 14 ? 18 : 10);
+                }
                 continue;
             }
         }
 
         const dToPlayer = dist2D(px, pz, n.x, n.z);
 
-        if (dToPlayer >= 105 && !n.missionGoon) {
+        if (dToPlayer >= 105 && !n.missionGoon && !n.isPaperRally) {
             const driftSpd = n.state === 'FLEE' ? 4.8 : 2.0;
             n.x = clamp(n.x + Math.sin(n.yaw) * driftSpd * dt, -WORLD_HALF + 7, WORLD_HALF - 7);
             n.z = clamp(n.z + Math.cos(n.yaw) * driftSpd * dt, -WORLD_HALF + 7, WORLD_HALF - 7);
@@ -684,6 +694,12 @@ export function updateNpcs(dt, px, py, pz) {
                         }
                     }
                 }
+            }
+        } else if (n.isPaperRally) {
+            n.vx = 0;
+            n.vz = 0;
+            if (n.rig && n.rig.armR) {
+                n.rig.armR.rotation.x = -2.2 + Math.sin(state.time * 7 + n.x) * 0.45;
             }
         } else {
             if (Math.random() < dt * 0.3) {

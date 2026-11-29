@@ -220,10 +220,10 @@ export function updateChaiStalls(dt) {
         if (st.cd > 0) st.cd = Math.max(0, st.cd - dt);
 
         const d = dist2D(px, pz, st.interactX, st.interactZ);
-        if (d < 36 && st.keeperRig && st.keeperRig.rig) {
+        if (d < 36 && st.keeperRig && st.keeperRig.torso) {
             const t = state.time * 2.2 + st.phase;
-            st.keeperRig.rig.torso.rotation.y = Math.sin(t) * 0.14;
-            st.keeperRig.rig.rightArm.rotation.x = -0.35 + Math.sin(t * 1.6) * 0.18;
+            st.keeperRig.torso.rotation.y = Math.sin(t) * 0.14;
+            if (st.keeperRig.armR) st.keeperRig.armR.rotation.x = -0.35 + Math.sin(t * 1.6) * 0.18;
         }
         if (d < st.r && d < bestD) {
             bestD = d;
