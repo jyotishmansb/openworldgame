@@ -406,7 +406,7 @@ export function updateNpcs(dt, px, py, pz) {
 
         const dToPlayer = dist2D(px, pz, n.x, n.z);
 
-        if (dToPlayer >= 105 && !n.missionGoon && !n.isPaperRally) {
+        if (dToPlayer >= 105 && !n.missionGoon && !n.isPaperRally && !n.isAzadiProtester && !n.isElectionSupporter) {
             const driftSpd = n.state === 'FLEE' ? 4.8 : 2.0;
             n.x = clamp(n.x + Math.sin(n.yaw) * driftSpd * dt, -WORLD_HALF + 7, WORLD_HALF - 7);
             n.z = clamp(n.z + Math.cos(n.yaw) * driftSpd * dt, -WORLD_HALF + 7, WORLD_HALF - 7);
@@ -695,11 +695,23 @@ export function updateNpcs(dt, px, py, pz) {
                     }
                 }
             }
-        } else if (n.isPaperRally) {
+        } else if (n.isPaperRally || n.isAzadiProtester || n.isElectionSupporter) {
             n.vx = 0;
             n.vz = 0;
             if (n.rig && n.rig.armR) {
-                n.rig.armR.rotation.x = -2.2 + Math.sin(state.time * 7 + n.x) * 0.45;
+                n.rig.armR.rotation.x = -2.25 + Math.sin(state.time * 7.5 + n.x) * 0.45;
+            }
+            if ((n.isAzadiProtester || n.isElectionSupporter) && dToPlayer < 32) {
+                n.sloganCd = (n.sloganCd || 0) - dt;
+                if (n.sloganCd <= 0) {
+                    n.sloganCd = rand(2.6, 5.2);
+                    const cand = n.electionCandidate || 'CHAIWALA';
+                    const txt = n.isElectionSupporter
+                        ? pick([`🗳️ VOTE FOR ${cand}!`, `🙌 ${cand} ZINDABAD!`])
+                        : pick(['✊ AZADI AZADI!', '📢 HUM LEKE RAHENGE AZADI!']);
+                    const col = n.isElectionSupporter ? (cand === 'PAPPU' ? '#38bdf8' : '#4ade80') : '#ff7a18';
+                    spawnComicPopup(n.x, 2.5, n.z, txt, col);
+                }
             }
         } else {
             if (Math.random() < dt * 0.3) {

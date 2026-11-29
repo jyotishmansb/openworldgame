@@ -8,7 +8,7 @@ import {
     _cashNotePool, _particlePool, state
 } from './core/State.js';
 import { setTipperCrashHandler, setShopImpactHandler } from './systems/Collision.js';
-import { spillSandCargo, triggerHydraulicSandDump } from './missions/SandMining.js';
+import { spillSandCargo, triggerHydraulicSandDump, restartSandMission } from './missions/SandMining.js';
 import { tryOfficeBribe } from './missions/BribeOffices.js';
 import { startKabzaMission, tryStartKabza } from './missions/KabzaMission.js';
 import { startPaperLeakMission, tryStartOrDeliverPaperLeak } from './missions/PaperLeakMission.js';
@@ -374,6 +374,9 @@ if (ui.kabzaRetryBtn) {
         if (state.lastFailedMission === 'PAPER_LEAK') {
             state.lastFailedMission = null;
             startPaperLeakMission();
+        } else if (state.lastFailedMission === 'SAND_THEFT') {
+            state.lastFailedMission = null;
+            restartSandMission();
         } else if (state.lastKabzaPlot && !state.lastKabzaPlot.unlocked) {
             startKabzaMission(state.lastKabzaPlot);
         }

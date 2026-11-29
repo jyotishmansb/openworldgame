@@ -12,6 +12,8 @@ import { spawnNpc } from '../npc/NPCManager.js';
 import { addHeat } from '../police/WantedSystem.js';
 import { engine, state } from '../core/State.js';
 
+export const MIN_SAND_DELIVERY = 40; // Configurable minimum % required for delivery
+
 export function spawnSandHazard(x, z) {
     const { scene } = engine;
     const hy = getRiverTerrainHeight(x, z);
@@ -58,6 +60,55 @@ export function spillSandCargo(v, amount, showMsg = true) {
     if (showMsg && lost >= 3) {
         spawnComicPopup(v.x, v.y + 3.2, v.z, `⏳ -${Math.round(lost)}% SAND SPILLED!`, '#fb923c');
     }
+}
+
+function failSandMission(v, reason) {
+    const { scene } = engine;
+    if (v) {
+        v.sandLoad = 0;
+        v.hadSandRun = false;
+        v.sandSpilled = false;
+        v.sandWarnStage = 0;
+        v.dumpyardUnload = null;
+    }
+    sfx.wasted();
+    for (let i = state.vehicles.length - 1; i >= 0; i--) {
+        if (state.vehicles[i].isSandRival) {
+            scene.remove(state.vehicles[i].root);
+            state.vehicles.splice(i, 1);
+        }
+    }
+    if (ui.sandHud) ui.sandHud.classList.remove('visible');
+    showToast(`❌ ${reason}`, '#ef4444');
+    setNews('SAND MAFIA WINS: Rival blockade spilled the stolen sand before reaching storage!');
+    if (ui.kabzaResultModal) {
+        ui.kabzaResultTitle.textContent = '🏜️ SAND WASTED!';
+        ui.kabzaResultTitle.style.color = '#ef4444';
+        ui.kabzaResultDesc.textContent = `${reason} (Minimum required: ${MIN_SAND_DELIVERY}%)`;
+        state.lastFailedMission = 'SAND_THEFT';
+        state.lastSandTipper = v || null;
+        ui.kabzaRetryBtn.style.display = 'inline-block';
+        ui.kabzaResultModal.classList.add('visible');
+    }
+}
+
+export function restartSandMission() {
+    const p = state.player;
+    const tv = (p && p.vehicle && p.vehicle.kind === 'tipper') ? p.vehicle : state.lastSandTipper;
+    if (tv) {
+        tv.x = 302; tv.z = -142; tv.y = 0.5;
+        tv.vx = 0; tv.vy = 0; tv.vz = 0;
+        tv.yaw = Math.PI / 2;
+        tv.rollAngle = 0; tv.rollVel = 0; tv.rolledOver = false;
+        tv.sandLoad = 0;
+        tv.hadSandRun = false;
+        tv.sandWarnStage = 0;
+        tv.hp = tv.maxHp;
+        if (p && p.vehicle === tv) {
+            p.x = tv.x; p.z = tv.z; p.y = tv.y;
+        }
+    }
+    showToast('🚚 Returned to River Sand Ghat! Load up to 100% and protect at least 40%!', '#facc15');
 }
 
 export function buildSandDumpyard(city) {
@@ -193,7 +244,8 @@ export function updateSandMining(dt) {
                 spawnBurst(v.x - Math.sin(v.yaw) * 1.2, v.y + 2.6, v.z - Math.cos(v.yaw) * 1.2, '#eab308', 4, 4.5, 0.45);
             }
             pillMsg = `⛏️ JCB LOADING SAND: ${Math.round(v.sandLoad)}%`;
-            if (prevLoad <= 1) v.sandSpilled = false;
+            if (prevLoad <= 1) { v.sandSpilled = false; v.hadSandRun = false; v.sandWarnStage = 0; }
+            if (v.sandLoad >= 100) v.hadSandRun = true;
             if (prevLoad < 100 && v.sandLoad >= 100) {
                 sfx.tenderWin();
                 showToast('🚚 TIPPER 100% LOADED! Deliver to Sand Storage Dumpyard or Buyers!', '#4ade80');
@@ -201,6 +253,11 @@ export function updateSandMining(dt) {
             }
         } else {
             sz.scoopPhase += dt * 0.9;
+            const px = v ? v.x : p.x;
+            const pz = v ? v.z : p.z;
+            if (!pillMsg && dist2D(px, pz, sz.x, sz.z) < sz.r + 6) {
+                pillMsg = '⛏️ Find a truck and Load the sand, drive to sand storage, protect sand from rival gang';
+            }
         }
         if (sz.boomGroup && sz.armGroup) {
             const s = Math.sin(sz.scoopPhase);
@@ -283,20 +340,72 @@ export function updateSandMining(dt) {
     if (sandRun && v.x < 292 && !v.dumpyardUnload) {
         state.mafiaWaveCd = Math.max(0, (state.mafiaWaveCd || 0) - dt);
         const activeRivals = state.vehicles.filter(rv => rv.isSandRival).length;
-        if (state.mafiaWaveCd <= 0 && activeRivals < 3 && dist2D(v.x, v.z, DUMPYARD_POS.x, DUMPYARD_POS.z) > 45) {
-            state.mafiaWaveCd = 11.5;
+        if (state.mafiaWaveCd <= 0 && activeRivals < 4 && dist2D(v.x, v.z, DUMPYARD_POS.x, DUMPYARD_POS.z) > 45) {
+            state.mafiaWaveCd = 9.5;
             const waveCount = activeRivals === 0 ? 2 : 1;
             for (let wi = 0; wi < waveCount; wi++) {
-                const rKind = (wi % 2 === 0) ? 'bike' : 'suv';
-                const sx = clamp(v.x - 28 + rand(-14, 14), -WORLD_HALF + 16, WORLD_EAST - 16);
-                const sz = clamp(v.z + pick([-34, 34]) + rand(-8, 8), -WORLD_HALF + 16, WORLD_HALF - 16);
+                const isBlocker = wi === 0;
+                const rKind = isBlocker ? 'suv' : 'bike';
+                const dirX = Math.hypot(v.vx, v.vz) > 2 ? v.vx / Math.hypot(v.vx, v.vz) : -1;
+                const dirZ = Math.hypot(v.vx, v.vz) > 2 ? v.vz / Math.hypot(v.vx, v.vz) : 0;
+                const sx = isBlocker
+                    ? clamp(v.x + dirX * 42 + rand(-6, 6), -WORLD_HALF + 16, WORLD_EAST - 16)
+                    : clamp(v.x - 28 + rand(-14, 14), -WORLD_HALF + 16, WORLD_EAST - 16);
+                const sz = isBlocker
+                    ? clamp(v.z + dirZ * 42 + rand(-5, 5), -WORLD_HALF + 16, WORLD_HALF - 16)
+                    : clamp(v.z + pick([-34, 34]) + rand(-8, 8), -WORLD_HALF + 16, WORLD_HALF - 16);
                 const rv = spawnVehicle(rKind, sx, sz, Math.atan2(v.x - sx, v.z - sz), true, '#111827');
                 rv.isSandRival = true;
+                rv.isSandBlocker = isBlocker;
                 rv.hp = rKind === 'bike' ? 55 : 115;
                 rv.maxHp = rv.hp;
             }
-            showToast('⚠️ Rival Sand Mafia Squad incoming! Shoot [LMB] or Ram them!', '#f87171');
+            showToast('⚠️ Rival Mafia blocking the road ahead! Evade them & protect your sand!', '#f87171');
         }
+    }
+
+    // Mark active delivery once tipper leaves loading ghat with >= MIN_SAND_DELIVERY
+    if (isTipper && v.sandLoad >= MIN_SAND_DELIVERY && v.x < 294) {
+        v.hadSandRun = true;
+    }
+
+    // Sand Cargo HUD & warning thresholds (80% minor, 60% serious, < MIN_SAND_DELIVERY fail)
+    if (ui.sandHud) {
+        if (isTipper && (v.sandLoad > 0 || v.dumpyardUnload)) {
+            const pct = Math.round(v.sandLoad);
+            ui.sandHud.classList.add('visible');
+            ui.sandHudLbl.textContent = `SAND LOAD: ${pct}%`;
+            ui.sandHudFill.style.width = `${pct}%`;
+            if (pct < MIN_SAND_DELIVERY) {
+                ui.sandHudWarn.textContent = `CRITICAL! (< ${MIN_SAND_DELIVERY}%)`;
+                ui.sandHudWarn.style.color = '#ef4444';
+                ui.sandHudFill.style.background = '#ef4444';
+            } else if (pct <= 60) {
+                ui.sandHudWarn.textContent = 'SERIOUS SPILL!';
+                ui.sandHudWarn.style.color = '#f97316';
+                ui.sandHudFill.style.background = '#f97316';
+            } else if (pct <= 80) {
+                ui.sandHudWarn.textContent = 'MINOR WARNING';
+                ui.sandHudWarn.style.color = '#facc15';
+                ui.sandHudFill.style.background = '#facc15';
+                if ((v.sandWarnStage || 0) < 1) {
+                    v.sandWarnStage = 1;
+                    showToast('⚠️ Minor Sand Spill (80% left)! Evade mafia & protect cargo!', '#facc15');
+                }
+            } else {
+                ui.sandHudWarn.textContent = `SAFE (Min ${MIN_SAND_DELIVERY}%)`;
+                ui.sandHudWarn.style.color = '#4ade80';
+                ui.sandHudFill.style.background = 'linear-gradient(90deg, #eab308, #4ade80)';
+            }
+        } else {
+            ui.sandHud.classList.remove('visible');
+        }
+    }
+
+    // Fail Sand Theft immediately if cargo falls below MIN_SAND_DELIVERY (70%) during delivery
+    if (isTipper && v.hadSandRun && !v.dumpyardUnload && v.sandLoad < MIN_SAND_DELIVERY) {
+        failSandMission(v, 'SAND WASTED! Not enough sand left for delivery!');
+        return;
     }
 
     const activeMafiaCount = state.vehicles.filter(rv => rv.isSandRival).length
@@ -368,10 +477,17 @@ export function updateSandMining(dt) {
                     const mafiaBonus = (v.mafiasEliminated || 0) > 0 ? 12000 : 0;
                     const totalPay = basePay + zeroSpillBonus + mafiaBonus;
                     v.sandLoad = 0;
+                    v.hadSandRun = false;
                     v.sandSpilled = false;
                     v.mafiasEliminated = 0;
                     v.bedTiltTimer = 0;
                     v.dumpyardUnload = null;
+                    for (let i = state.vehicles.length - 1; i >= 0; i--) {
+                        if (state.vehicles[i].isSandRival) {
+                            scene.remove(state.vehicles[i].root);
+                            state.vehicles.splice(i, 1);
+                        }
+                    }
 
                     dy.stockScale = Math.min(1.65, dy.stockScale + 0.06 * frac);
                     if (dy.stockpile) dy.stockpile.scale.setScalar(dy.stockScale);
@@ -386,10 +502,19 @@ export function updateSandMining(dt) {
                     const bonusStr = bonusParts.length ? ` (Incl. ${bonusParts.join(' + ')})` : '';
                     showToast(`🏗️ DUMPYARD UNLOADED! +₹${totalPay.toLocaleString()}${bonusStr}!`, '#4ade80');
                     setNews(`SAND BLACK MARKET: Massive river sand shipment stockpiled at Industrial Dumpyard (+₹${totalPay.toLocaleString()})!`);
+                    if (ui.kabzaResultModal) {
+                        ui.kabzaResultTitle.textContent = '🏆 SAND DELIVERY COMPLETE!';
+                        ui.kabzaResultTitle.style.color = '#4ade80';
+                        ui.kabzaResultDesc.textContent = `Delivered ${Math.round(u.startLoad)}% sand to storage! Reward: +₹${totalPay.toLocaleString()}${bonusStr}.`;
+                        state.lastFailedMission = null;
+                        ui.kabzaRetryBtn.style.display = 'none';
+                        ui.kabzaResultModal.classList.add('visible');
+                    }
                 }
             } else if (distYard < dy.r) {
-                if (activeMafiaCount > 0) {
-                    pillMsg = `🔫 Kill Remaining Mafia Before Unloading! (${activeMafiaCount} left)`;
+                if (v.sandLoad < MIN_SAND_DELIVERY) {
+                    failSandMission(v, 'SAND WASTED! Not enough sand left for delivery!');
+                    return;
                 } else {
                     v.dumpyardUnload = {
                         elapsed: 0,

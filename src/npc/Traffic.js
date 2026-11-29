@@ -66,32 +66,16 @@ export function updateTrafficAndPoliceVehicles(dt, px, py, pz) {
                     }
                     showToast('🔫 Mafia goons dismounted! Gun them down!', '#f87171');
                 }
-                const spd = (!p.vehicle && dToP < 13) ? 0 : (v.kind === 'bike' ? 29 : 25);
-                const leadX = p.vehicle ? px + p.vehicle.vx * 0.45 : px;
-                const leadZ = p.vehicle ? pz + p.vehicle.vz * 0.45 : pz;
-                v.yaw = lerpAngle(v.yaw, Math.atan2(leadX - v.x, leadZ - v.z), dt * 4.4);
+                const spd = (!p.vehicle && dToP < 13) ? 0 : (v.isSandBlocker && dToP < 16 ? 8 : (v.kind === 'bike' ? 29 : 26));
+                const leadAhead = v.isSandBlocker ? 1.15 : 0.45;
+                const leadX = p.vehicle ? px + p.vehicle.vx * leadAhead : px;
+                const leadZ = p.vehicle ? pz + p.vehicle.vz * leadAhead : pz;
+                const targetYaw = (v.isSandBlocker && dToP < 16)
+                    ? Math.atan2(leadX - v.x, leadZ - v.z) + Math.PI * 0.48
+                    : Math.atan2(leadX - v.x, leadZ - v.z);
+                v.yaw = lerpAngle(v.yaw, targetYaw, dt * 4.4);
                 v.vx = lerp(v.vx, Math.sin(v.yaw) * spd, dt * 4.5);
                 v.vz = lerp(v.vz, Math.cos(v.yaw) * spd, dt * 4.5);
-
-                if (dToP < 34 && v.shootCd <= 0) {
-                    v.shootCd = v.kind === 'bike' ? rand(1.1, 1.7) : rand(0.9, 1.45);
-                    const aimAng = Math.atan2(px - v.x, pz - v.z) + rand(-0.08, 0.08);
-                    const mbMesh = acquireBulletMesh();
-                    mbMesh.scale.set(1, 1, 1.8);
-                    mbMesh.position.set(v.x, v.y + 1.45, v.z);
-                    mbMesh.rotation.y = aimAng;
-                    state.bullets.push({
-                        mesh: mbMesh,
-                        x: v.x, y: v.y + 1.45, z: v.z,
-                        vx: Math.sin(aimAng) * 110,
-                        vy: 0,
-                        vz: Math.cos(aimAng) * 110,
-                        life: 0.42,
-                        isCop: true,
-                        isMafia: true
-                    });
-                    sfx.gunshot();
-                }
             } else {
                 v.vx *= Math.pow(0.08, dt); v.vz *= Math.pow(0.08, dt);
             }

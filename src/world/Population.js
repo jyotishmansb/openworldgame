@@ -1,10 +1,89 @@
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.164.1/build/three.module.js';
 import { ROADS, BRIDGE_Z, WEST_BRIDGE_Z } from '../config/constants.js';
 import { dist2D, rand, pick } from '../utils/Math.js';
+import { makeSignSprite } from '../utils/Textures.js';
 import { spawnVehicle } from '../entities/VehicleManager.js';
 import { spawnAircraft } from '../entities/Aircraft.js';
 import { spawnNpc } from '../npc/NPCManager.js';
 import { spawnOfficeDecorations } from '../missions/BribeOffices.js';
-import { state } from '../core/State.js';
+import { engine, state } from '../core/State.js';
+
+function spawnAzadiProtestRally(cx, cz) {
+    const { scene, mats } = engine;
+    const g = new THREE.Group();
+    g.position.set(cx, 0, cz);
+
+    const aura = new THREE.Mesh(
+        new THREE.RingGeometry(6.8, 7.8, 26),
+        new THREE.MeshBasicMaterial({ color: '#ff7a18', side: THREE.DoubleSide, transparent: true, opacity: 0.5 })
+    );
+    aura.rotation.x = -Math.PI / 2; aura.position.y = 0.12;
+    const sign = makeSignSprite('✊ AZADI PROTEST RALLY', '#ea580c', '#fef08a');
+    sign.position.set(0, 4.2, 0);
+    g.add(aura, sign);
+    scene.add(g);
+
+    for (let i = 0; i < 10; i++) {
+        const ang = (i / 10) * Math.PI * 2;
+        const rad = rand(2.2, 6.2);
+        const nx = cx + Math.cos(ang) * rad;
+        const nz = cz + Math.sin(ang) * rad;
+        const n = spawnNpc('ped', nx, nz);
+        n.isAzadiProtester = true;
+        n.homeX = nx;
+        n.homeZ = nz;
+        n.yaw = ang + Math.PI;
+        n.sloganCd = rand(0.5, 4.2);
+
+        if (i % 2 === 0 && n.rig && n.rig.armL) {
+            const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.5, 5), mats.wood);
+            pole.position.set(0, -0.3, 0.25);
+            const placard = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.45, 0.06), new THREE.MeshLambertMaterial({ color: i % 4 === 0 ? '#ff7a18' : '#16a34a' }));
+            placard.position.set(0, 0.45, 0.25);
+            n.rig.armL.add(pole, placard);
+        }
+    }
+}
+
+function spawnElectionRally(cx, cz, candidate = 'CHAIWALA', color = '#15803d') {
+    const { scene, mats } = engine;
+    const g = new THREE.Group();
+    g.position.set(cx, 0, cz);
+
+    const aura = new THREE.Mesh(
+        new THREE.RingGeometry(6.8, 7.8, 26),
+        new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, transparent: true, opacity: 0.5 })
+    );
+    aura.rotation.x = -Math.PI / 2; aura.position.y = 0.12;
+    const podium = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.85, 1.8), new THREE.MeshStandardMaterial({ color, roughness: 0.65 }));
+    podium.position.set(0, 0.42, 0); podium.castShadow = true;
+    const sign = makeSignSprite(`🗳️ VOTE FOR ${candidate}!`, color, '#fef08a');
+    sign.position.set(0, 4.2, 0);
+    g.add(aura, podium, sign);
+    scene.add(g);
+
+    for (let i = 0; i < 10; i++) {
+        const ang = (i / 10) * Math.PI * 2;
+        const rad = rand(2.5, 6.4);
+        const nx = cx + Math.cos(ang) * rad;
+        const nz = cz + Math.sin(ang) * rad;
+        const n = spawnNpc('ped', nx, nz);
+        n.isElectionSupporter = true;
+        n.electionCandidate = candidate;
+        n.homeX = nx;
+        n.homeZ = nz;
+        n.yaw = ang + Math.PI;
+        n.sloganCd = rand(0.5, 4.2);
+
+        if (i % 2 === 0 && n.rig && n.rig.armL) {
+            const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.5, 5), mats.wood);
+            pole.position.set(0, -0.3, 0.25);
+            const flag = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.45, 0.06), new THREE.MeshLambertMaterial({ color: i % 4 === 0 ? color : '#facc15' }));
+            flag.position.set(0, 0.45, 0.25);
+            n.rig.armL.add(pole, flag);
+        }
+    }
+}
 
 export function spawnInitialTrafficAndCrowd() {
     spawnVehicle('suv', 6, 18, Math.PI, false, '#ffffff');
@@ -67,6 +146,14 @@ export function spawnInitialTrafficAndCrowd() {
         const rz = pick(ROADS) + (Math.random() > 0.5 ? 10 : -10);
         if (dist2D(rx, rz, 0, 20) > 35) spawnNpc('cop', rx, rz);
     }
+
+    // Interactive Azadi Protest Rallies & Election Rallies (real NPCs: punch, kick, shoot, or ram with full physics)
+    spawnAzadiProtestRally(0, 102);
+    spawnAzadiProtestRally(-66, 46);
+    spawnElectionRally(66, -46, 'CHAIWALA', '#15803d');
+    spawnElectionRally(112, 102, 'CHAIWALA', '#15803d');
+    spawnElectionRally(-66, -46, 'PAPPU', '#2563eb');
+    spawnElectionRally(-112, 102, 'PAPPU', '#2563eb');
 
     const bridgeCar = spawnVehicle('car', 345, BRIDGE_Z + 2.4, Math.PI / 2, true, '#38bdf8');
     bridgeCar.isIslandTraffic = true;

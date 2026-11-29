@@ -206,10 +206,11 @@ export function renderRadar(px, pz, pyaw) {
             dz = (dz / dDist) * maxR;
         }
         if (carryingSand || dDist < cx - 5) {
-            const rSize = carryingSand ? (5.2 + Math.sin(state.time * 8) * 1.4) : 4.0;
-            radarCtx.fillStyle = '#facc15';
-            radarCtx.strokeStyle = '#0f172a';
-            radarCtx.lineWidth = 1.6;
+            const blink = Math.sin(state.time * 8) > 0;
+            const rSize = (carryingSand ? 5.6 : 4.4) + Math.sin(state.time * 8) * 1.4;
+            radarCtx.fillStyle = blink ? '#facc15' : '#f97316';
+            radarCtx.strokeStyle = blink ? '#ffffff' : '#0f172a';
+            radarCtx.lineWidth = carryingSand ? 2.0 : 1.6;
             radarCtx.fillRect(cx + dx - rSize, cy + dz - rSize, rSize * 2, rSize * 2);
             radarCtx.strokeRect(cx + dx - rSize, cy + dz - rSize, rSize * 2, rSize * 2);
         }
@@ -463,10 +464,15 @@ export function renderFullMap() {
     if (state.sandDumpyard) {
         const dy = state.sandDumpyard;
         const dx = toMx(dy.x), dz = toMz(dy.z);
-        fullMapCtx.fillStyle = '#facc15';
-        fullMapCtx.fillRect(dx - 6, dz - 6, 12, 12);
+        const blink = Math.sin(state.time * 7) > 0;
+        const half = 6.5 + Math.sin(state.time * 7) * 1.8;
+        fullMapCtx.fillStyle = blink ? '#facc15' : '#f97316';
+        fullMapCtx.strokeStyle = '#ffffff';
+        fullMapCtx.lineWidth = 2.0;
+        fullMapCtx.fillRect(dx - half, dz - half, half * 2, half * 2);
+        fullMapCtx.strokeRect(dx - half, dz - half, half * 2, half * 2);
         fullMapCtx.fillStyle = '#fef08a';
-        fullMapCtx.fillText('Dumpyard', dx, dz - 9);
+        fullMapCtx.fillText('Sand Storage Dumpyard', dx, dz - 12);
     }
 
     for (const pl of state.kabzaPlots) {

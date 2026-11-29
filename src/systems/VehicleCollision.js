@@ -4,6 +4,7 @@ import { spawnBurst } from './Pools.js';
 import { spawnComicPopup } from '../ui/Notifications.js';
 import { addHeat, isPaperLeakActive } from '../police/WantedSystem.js';
 import { MEDIA_INCIDENT_WEIGHTS, reportMediaIncident } from '../missions/PaperLeakMission.js';
+import { spillSandCargo } from '../missions/SandMining.js';
 import { state } from '../core/State.js';
 
 // 2D Oriented Bounding Box SAT overlap test (zero allocations)
@@ -183,6 +184,13 @@ export function resolveVehicleCollision(a, b, isPlayerInvolved) {
         a.vibAmp = Math.max(a.vibAmp || 0, clamp(closingSpd * 0.005, 0.03, 0.12));
         b.vibTimer = Math.max(b.vibTimer || 0, clamp(closingSpd * 0.018, 0.12, 0.4));
         b.vibAmp = Math.max(b.vibAmp || 0, clamp(closingSpd * 0.005, 0.03, 0.12));
+
+        if (a.kind === 'tipper' && (a.sandLoad || 0) > 0 && closingSpd > 6.5) {
+            spillSandCargo(a, clamp(closingSpd * 0.7, 6, 18), true);
+        }
+        if (b.kind === 'tipper' && (b.sandLoad || 0) > 0 && closingSpd > 6.5) {
+            spillSandCargo(b, clamp(closingSpd * 0.7, 6, 18), true);
+        }
 
         // Nose-dive / rear-lift pitch kick along vehicle forward axis
         const pitchKickA = (Math.sin(a.yaw) * (-nx) + Math.cos(a.yaw) * (-nz)) * clamp(closingSpd * 0.016, 0.05, 0.28);

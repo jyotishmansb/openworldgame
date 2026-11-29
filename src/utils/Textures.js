@@ -101,37 +101,70 @@ export function makeGroundTexture() {
     return tex;
 }
 
+function fitCanvasFont(g, text, startPx, minPx, maxW, weight = '900') {
+    let size = startPx;
+    while (size > minPx) {
+        g.font = `${weight} ${size}px "Segoe UI", sans-serif`;
+        if (g.measureText(text).width <= maxW) break;
+        size -= 2;
+    }
+    return `${weight} ${size}px "Segoe UI", sans-serif`;
+}
+
 export function makeBillboardTexture(topText, botText, bg, fg) {
     const c = document.createElement('canvas');
     c.width = 512; c.height = 256;
     const g = c.getContext('2d');
+
+    // Rich gradient background
+    const grad = g.createLinearGradient(0, 0, 512, 256);
+    grad.addColorStop(0, bg);
+    grad.addColorStop(1, '#0f172a');
     g.fillStyle = bg;
     g.fillRect(0, 0, 512, 256);
-    g.fillStyle = 'rgba(255,255,255,0.18)';
-    g.fillRect(0, 0, 512, 24);
-    g.fillRect(0, 232, 512, 24);
+    g.fillStyle = grad;
+    g.globalAlpha = 0.28;
+    g.fillRect(0, 0, 512, 256);
+    g.globalAlpha = 1;
+
+    // Top/bottom accent bands & crisp double border
+    g.fillStyle = 'rgba(255,255,255,0.16)';
+    g.fillRect(0, 0, 512, 20);
+    g.fillRect(0, 236, 512, 20);
     g.strokeStyle = '#0f172a';
     g.lineWidth = 14;
     g.strokeRect(7, 7, 498, 242);
+    g.strokeStyle = 'rgba(255,255,255,0.35)';
+    g.lineWidth = 3;
+    g.strokeRect(17, 17, 478, 222);
 
+    // Emblem badge on left
     g.fillStyle = '#fffbeb';
-    g.beginPath(); g.arc(78, 128, 48, 0, Math.PI * 2); g.fill();
-    g.lineWidth = 6; g.stroke();
+    g.beginPath(); g.arc(76, 128, 44, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = '#0f172a';
+    g.lineWidth = 5; g.stroke();
     g.fillStyle = '#92400e';
-    g.beginPath(); g.arc(78, 114, 17, 0, Math.PI * 2); g.fill();
+    g.beginPath(); g.arc(76, 114, 15, 0, Math.PI * 2); g.fill();
     g.fillStyle = '#1e293b';
-    g.beginPath(); g.arc(78, 158, 27, Math.PI, 0); g.fill();
+    g.beginPath(); g.arc(76, 156, 25, Math.PI, 0); g.fill();
 
-    g.fillStyle = fg;
-    g.font = '900 38px "Segoe UI", sans-serif';
+    // Auto-fitted top headline with shadow (never overflows right border)
     g.textAlign = 'center';
-    g.fillText(topText, 316, 118);
+    g.textBaseline = 'middle';
+    g.font = fitCanvasFont(g, topText, 38, 20, 330);
+    g.fillStyle = 'rgba(0,0,0,0.45)';
+    g.fillText(topText, 316, 98, 330);
+    g.fillStyle = fg;
+    g.fillText(topText, 314, 96, 330);
 
+    // Rounded bottom banner pill + auto-fitted subtitle
     g.fillStyle = '#0f172a';
-    g.fillRect(148, 140, 336, 46);
+    g.beginPath(); g.roundRect(142, 138, 344, 52, 10); g.fill();
+    g.strokeStyle = 'rgba(250,204,21,0.45)';
+    g.lineWidth = 2; g.stroke();
     g.fillStyle = '#fef08a';
-    g.font = '900 25px "Segoe UI", sans-serif';
-    g.fillText(botText, 316, 172);
+    g.font = fitCanvasFont(g, botText, 24, 14, 318);
+    g.fillText(botText, 314, 165, 318);
 
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
@@ -270,19 +303,27 @@ export function makeHazardTexture() {
 
 export function makeSignSprite(text, bg = '#16a34a', fg = '#ffffff') {
     const c = document.createElement('canvas');
-    c.width = 256; c.height = 64;
+    c.width = 512; c.height = 96;
     const g = c.getContext('2d');
+
     g.fillStyle = bg;
-    g.beginPath(); g.roundRect(4, 4, 248, 56, 14); g.fill();
-    g.lineWidth = 5; g.strokeStyle = '#0f172a'; g.stroke();
-    g.fillStyle = fg;
-    g.font = '900 24px "Segoe UI", sans-serif';
+    g.beginPath(); g.roundRect(6, 6, 500, 84, 18); g.fill();
+    g.lineWidth = 6; g.strokeStyle = '#0f172a'; g.stroke();
+    g.lineWidth = 2; g.strokeStyle = 'rgba(255,255,255,0.45)';
+    g.beginPath(); g.roundRect(12, 12, 488, 72, 13); g.stroke();
+
     g.textAlign = 'center';
-    g.fillText(text, 128, 40);
+    g.textBaseline = 'middle';
+    g.font = fitCanvasFont(g, text, 34, 18, 456);
+    g.fillStyle = 'rgba(0,0,0,0.4)';
+    g.fillText(text, 258, 50, 456);
+    g.fillStyle = fg;
+    g.fillText(text, 256, 48, 456);
+
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
     const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: true }));
-    sp.scale.set(5.4, 1.35, 1);
+    sp.scale.set(5.4, 1.05, 1);
     return sp;
 }
 

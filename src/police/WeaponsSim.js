@@ -201,9 +201,6 @@ export function updateBullets(dt) {
                 if (dist2D(b.x, b.z, px, pz) < (p.vehicle ? p.vehicle.spec.radius + 0.3 : 1.3)) {
                     if (p.vehicle) {
                         damageVehicle(p.vehicle, b.isMafia ? 6 : 14);
-                        if (b.isMafia && p.vehicle.kind === 'tipper' && p.vehicle.sandLoad > 0) {
-                            spillSandCargo(p.vehicle, 2.5, false);
-                        }
                         sfx.bulletRicochet();
                         spawnBurst(b.x, b.y, b.z, '#fbbf24', 6, 7, 0.2);
                     } else {
