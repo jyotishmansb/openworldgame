@@ -225,6 +225,16 @@ export function updateNpcs(dt, px, py, pz) {
             n.rig.torso.material = n.hitFlash > 0 ? mats.hitFlash : n.rig.shirtMat;
         }
 
+        // Guarantee dead NPCs never leave DOWN/REST to walk or slide while lying down
+        if (n.hp <= 0 && n.state !== 'DOWN') {
+            n.state = 'DOWN';
+            n.ragdollPhase = 'REST';
+            n.restTimer = 5.0;
+            n.vx = 0;
+            n.vz = 0;
+            n.vy = 0;
+        }
+
         if (n.state === 'DOWN') {
             if (n.ragdollPhase === 'STAGGER') {
                 n.staggerTimer -= dt;
@@ -282,19 +292,27 @@ export function updateNpcs(dt, px, py, pz) {
                         n.vy = 0;
                     }
 
-                    n.vx *= Math.pow(0.04, dt);
-                    n.vz *= Math.pow(0.04, dt);
+                    const dampPow = n.hp <= 0 ? 0.008 : 0.04;
+                    n.vx *= Math.pow(dampPow, dt);
+                    n.vz *= Math.pow(dampPow, dt);
                     n.rotVx *= Math.pow(0.08, dt);
                     n.rotVz *= Math.pow(0.08, dt);
                     n.rotVy *= Math.pow(0.12, dt);
 
-                    if (Math.hypot(n.vx, n.vz) < 0.6 && Math.abs(n.vy) < 0.8) {
+                    const settleSpd = n.hp <= 0 ? 1.2 : 0.6;
+                    if (Math.hypot(n.vx, n.vz) < settleSpd && Math.abs(n.vy) < 0.8) {
                         n.ragdollPhase = 'REST';
-                        n.restTimer = n.hp <= 0 ? 9999 : rand(1.2, 1.8);
+                        n.vx = 0;
+                        n.vz = 0;
+                        n.vy = 0;
+                        n.restTimer = n.hp <= 0 ? 6.0 : rand(1.2, 1.8);
                     }
                 }
             } else if (n.ragdollPhase === 'REST') {
                 n.restTimer -= dt;
+                n.vx = 0;
+                n.vz = 0;
+                n.vy = 0;
                 n.rig.root.position.set(n.x, 0.22, n.z);
                 n.rig.root.rotation.x = lerp(n.rig.root.rotation.x, -Math.PI / 2, dt * 8);
                 n.rig.root.rotation.z = lerp(n.rig.root.rotation.z, 0, dt * 8);

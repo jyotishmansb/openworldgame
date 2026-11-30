@@ -29,7 +29,7 @@ export function clearWantedStars() {
 export function withdrawAllPolice(duration = 12) {
     if (state.npcs) {
         for (const n of state.npcs) {
-            if (n.role === 'cop' && n.state !== 'DOWN') {
+            if (n.role === 'cop' && n.state !== 'DOWN' && n.hp > 0) {
                 n.state = 'DEPARTING';
                 n.departTimer = duration;
                 n.friendlyTimer = duration;
@@ -80,8 +80,11 @@ export function addHeat(amount) {
 export function damagePlayer(amount) {
     const p = state.player;
     if (!p || p.invuln > 0 || state.mode !== 'PLAYING') return;
-    p.hp = Math.max(0, p.hp - amount);
-    state.shake = Math.max(state.shake, 0.28);
+    const scaled = Math.max(1, Math.round(amount * 0.45));
+    p.hp = Math.max(0, p.hp - scaled);
+    p.lastHurtAt = state.time || 0;
+    if (!p.vehicle) p.invuln = 0.45;
+    state.shake = Math.max(state.shake, 0.22);
     if (p.hp <= 0) {
         triggerRecovery('WASTED');
     }
@@ -179,7 +182,15 @@ export function triggerRecovery(type) {
                 p.counterReadyTimer = 0;
             }
             if (state.npcs) {
-                for (const n of state.npcs) {
+                for (let ni = state.npcs.length - 1; ni >= 0; ni--) {
+                    const n = state.npcs[ni];
+                    if (n.hp <= 0 || n.state === 'DOWN') {
+                        if (n.hp <= 0) {
+                            if (n.rig && n.rig.root) scene.remove(n.rig.root);
+                            state.npcs.splice(ni, 1);
+                        }
+                        continue;
+                    }
                     if (n.role === 'cop') {
                         n.state = 'IDLE';
                         n.friendlyTimer = 8.0;

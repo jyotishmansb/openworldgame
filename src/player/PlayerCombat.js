@@ -358,6 +358,7 @@ export function performGunAttack() {
 
     let fX, fY, fZ;
     if (!isDriving && p.rig && p.rig.gunMuzzle && p.rig.gunMesh && p.rig.gunMesh.visible) {
+        p.rig.root.updateMatrixWorld(true);
         const mp = new THREE.Vector3();
         p.rig.gunMuzzle.getWorldPosition(mp);
         fX = mp.x; fY = mp.y; fZ = mp.z;

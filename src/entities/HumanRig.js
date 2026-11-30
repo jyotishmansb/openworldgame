@@ -420,18 +420,22 @@ export function createHumanRig(opts = {}) {
     handGroupR.add(lathiGroup);
 
     const gunMesh = new THREE.Group();
-    const gunBarrel = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.56, 12), mats.tire);
-    gunBarrel.rotation.x = Math.PI / 2; gunBarrel.position.set(0, 0.02, 0.28); gunBarrel.castShadow = true;
-    const gunGrip = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.065, 0.26, 10), mats.wood);
-    gunGrip.scale.set(0.8, 1.0, 1.2); gunGrip.position.set(0, -0.14, 0.06); gunGrip.rotation.x = 0.32;
-    const triggerGuard = new THREE.Mesh(new THREE.TorusGeometry(0.045, 0.012, 6, 12), mats.chrome);
-    triggerGuard.position.set(0, -0.06, 0.16);
-    const hammer = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 8), mats.chrome);
-    hammer.position.set(0, 0.07, 0.02);
+    const gunSlide = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.085, 0.46), mats.tire);
+    gunSlide.position.set(0, 0.045, 0.22); gunSlide.castShadow = true;
+    const gunBarrel = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.50, 10), mats.chrome);
+    gunBarrel.rotation.x = Math.PI / 2; gunBarrel.position.set(0, 0.045, 0.25);
+    const gunFrame = new THREE.Mesh(new THREE.BoxGeometry(0.072, 0.055, 0.34), mats.chrome);
+    gunFrame.position.set(0, -0.015, 0.16);
+    const gunGrip = new THREE.Mesh(new THREE.BoxGeometry(0.068, 0.22, 0.095), mats.wood);
+    gunGrip.position.set(0, -0.12, 0.03); gunGrip.rotation.x = 0.26;
+    const triggerGuard = new THREE.Mesh(new THREE.TorusGeometry(0.038, 0.010, 6, 12), mats.chrome);
+    triggerGuard.position.set(0, -0.055, 0.13);
+    const frontSight = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.025, 0.03), mats.chrome);
+    frontSight.position.set(0, 0.095, 0.42);
     const gunMuzzle = new THREE.Object3D();
-    gunMuzzle.position.set(0, 0.02, 0.56);
-    gunMesh.add(gunBarrel, gunGrip, triggerGuard, hammer, gunMuzzle);
-    gunMesh.position.set(0, 0, 0.15);
+    gunMuzzle.position.set(0, 0.045, 0.52);
+    gunMesh.add(gunSlide, gunBarrel, gunFrame, gunGrip, triggerGuard, frontSight, gunMuzzle);
+    gunMesh.position.set(-0.01, -0.02, 0.09);
     gunMesh.visible = false;
     handGroupR.add(gunMesh);
 
@@ -518,7 +522,7 @@ export function createPlayerEntity(x, z) {
         x, y: 0, z,
         vx: 0, vy: 0, vz: 0,
         yaw: Math.PI,
-        hp: 100, maxHp: 100,
+        hp: 150, maxHp: 150,
         weapon: 1,
         ammoGun: 84,
         magSize: 12,
