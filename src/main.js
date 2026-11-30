@@ -25,7 +25,8 @@ import {
     startReload, performGunAttack, performBombAttack
 } from './player/PlayerCombat.js';
 import { triggerBribe, triggerHornOrBell, tryStreetPoliceBribe } from './player/PlayerActions.js';
-import { toggleFullMap, initMapListeners } from './ui/Map.js';
+import { canStartMission } from './police/WantedSystem.js';
+import { toggleFullMap, initMapListeners, setCustomWaypoint } from './ui/Map.js';
 import { updateSimulation } from './core/GameLoop.js';
 
 setTipperCrashHandler(spillSandCargo);
@@ -101,8 +102,8 @@ export function startNewCampaign() {
     ui.victoryModal.classList.add('hidden');
     ui.hud.classList.add('visible');
 
-    showToast('🚶 Welcome to Dalal Raj! Your White VIP SUV is parked nearby [F]!', '#facc15');
-    setNews('ELECTION SEASON OPENS: The Fixer hits the streets on foot with a White VIP SUV on standby!');
+    showToast('🚶 Welcome to GundaRaaj – Loot City! Your White VIP SUV is parked nearby [F]!', '#facc15');
+    setNews('LOOT CITY LIVE: The Fixer hits the streets on foot with a White VIP SUV on standby!');
 
     assignNextMission();
 }
@@ -251,12 +252,18 @@ webglCanvas.addEventListener('contextmenu', (e) => {
 });
 
 // --- UI Buttons ---
+if (ui.menuHelpBtn) {
+    ui.menuHelpBtn.addEventListener('click', () => {
+        if (ui.helpModal) ui.helpModal.classList.remove('hidden');
+    });
+}
+
 ui.playBtn.addEventListener('click', () => {
     startNewCampaign();
 });
 
 ui.resumeBtn.addEventListener('click', () => {
-    state.mode = 'PLAYING';
+    if (state.mode === 'PAUSED') state.mode = 'PLAYING';
     ui.helpModal.classList.add('hidden');
 });
 
@@ -524,6 +531,10 @@ function animate(currentTime) {
 
     if (state.mode === 'PLAYING' || state.mode === 'RECOVERING') {
         updateSimulation(dt);
+    } else if (state.mode === 'START') {
+        const t = currentTime * 0.00011;
+        engine.camera.position.set(Math.sin(t) * 78, 28, Math.cos(t) * 78);
+        engine.camera.lookAt(0, 6, 0);
     }
 
     engine.renderer.render(engine.scene, engine.camera);

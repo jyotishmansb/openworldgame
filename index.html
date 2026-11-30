@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-    <title>Tender Raj: Grand Theft Fixer</title>
+    <title>GundaRaaj – Loot City</title>
     <link rel="stylesheet" href="./src/styles/main.css" />
 </head>
 
@@ -218,61 +218,64 @@
             </div>
         </div>
 
-        <!-- START SCREEN MODAL -->
-        <div class="modal-bg" id="startModal">
-            <div class="modal-card">
-                <div class="tag-pill">3D Open-World GTA Satire</div>
-                <h1 class="hero-title">TENDER RAJ:<br />GRAND THEFT FIXER</h1>
-                <p class="hero-sub">Walk the chaotic streets in your white kurta, beat rival syndicate goons with fists
-                    or a bamboo lathi, hijack <b>ANY</b> passing vehicle—from bicycles and motorbikes to decorated
-                    trucks &amp; JCB bulldozers—and win the Municipal Election!</p>
+        <!-- START SCREEN MODAL (CINEMATIC NON-SCROLLABLE) -->
+        <div class="modal-bg gunda-start-bg" id="startModal">
+            <div class="gunda-menu">
+                <header class="gunda-header">
+                    <div class="gunda-kicker">OPEN-WORLD CRIME • POLITICAL SATIRE</div>
+                    <h1 class="gunda-title">GundaRaaj</h1>
+                    <div class="gunda-subtitle">LOOT CITY</div>
+                    <p class="gunda-tagline">Rule the streets. Own the city.</p>
+                </header>
 
-                <div class="feat-grid">
-                    <div class="feat-box">
-                        <div class="feat-h">🚗 Full GTA Vehicle Theft</div>
-                        <div class="feat-b">Press <b>F</b> to steal parked or moving <b>VIP SUVs, Motorbikes, Bicycles,
-                                Cargo Trucks, Autos, Cars, JCBs &amp; Police Jeeps</b>—yanking NPC drivers right onto
-                            the asphalt!</div>
-                    </div>
-                    <div class="feat-box">
-                        <div class="feat-h">🚗 Vehicular Mayhem &amp; Run-Overs</div>
-                        <div class="feat-b">Run over jaywalkers and rival syndicate thugs at full speed to send them
-                            flying into the air! Angry citizens shout hilarious curses and fight back with sticks &amp;
-                            brickbats!</div>
-                    </div>
-                    <div class="feat-box">
-                        <div class="feat-h">🥊 Fists, Lathi, Gun &amp; Petrol Bombs</div>
-                        <div class="feat-b">Cycle weapons (<b>1-4</b>): throw punch combos (<b>1</b>), crack skulls with
-                            bamboo lathis (<b>2</b>), blast bullets with the <b>Desi Katta Pistol (3)</b>, or lob fiery
-                            <b>Petrol Bombs (4)</b>!
+                <section class="gunda-missions-wrap" aria-label="Missions and Activities">
+                    <div class="gunda-section-lbl">MISSIONS &amp; ACTIVITIES IN LOOT CITY</div>
+                    <div class="gunda-mission-grid" id="gundaMissionGrid">
+                        <div class="gunda-mission-card">
+                            <span class="gm-icon">🏗️</span>
+                            <div class="gm-info">
+                                <span class="gm-name">1. LAND GRABBING — ZAMEEN KABZA</span>
+                                <span class="gm-meta">Defend Raju Mistri &amp; build the boundary wall</span>
+                            </div>
+                        </div>
+                        <div class="gunda-mission-card">
+                            <span class="gm-icon">⛏️</span>
+                            <div class="gm-info">
+                                <span class="gm-name">2. SAND MINING — REIT CHORI</span>
+                                <span class="gm-meta">Load sand at River Ghat JCB &amp; deliver to Dumpyard</span>
+                            </div>
+                        </div>
+                        <div class="gunda-mission-card">
+                            <span class="gm-icon">📄</span>
+                            <div class="gm-info">
+                                <span class="gm-name">3. PAPER LEAK</span>
+                                <span class="gm-meta">Smuggle leaked exam papers past police heat</span>
+                            </div>
+                        </div>
+                        <div class="gunda-mission-card">
+                            <span class="gm-icon">💰</span>
+                            <div class="gm-info">
+                                <span class="gm-name">4. HAFTA VASHULI</span>
+                                <span class="gm-meta">Collect weekly protection money from city shops</span>
+                            </div>
+                        </div>
+                        <div class="gunda-mission-card">
+                            <span class="gm-icon">💸</span>
+                            <div class="gm-info">
+                                <span class="gm-name">5. GIVE BRIBE</span>
+                                <span class="gm-meta">Pay off cops, Party HQ &amp; Babu Office</span>
+                            </div>
                         </div>
                     </div>
-                    <div class="feat-box">
-                        <div class="feat-h">💸 Bribe, Bandh &amp; 10x10 Expanded City</div>
-                        <div class="feat-b">Explore the massive 620×620 metropolis: <b>Vidhan Bhavan, Metro Station,
-                                Cricket Stadium, Old Bazaar, Container Yard, Waterfront Ghat &amp; Gas Station</b>!
-                        </div>
-                    </div>
-                    <div class="feat-box">
-                        <div class="feat-h">🏛️ Win the Election</div>
-                        <div class="feat-b">Complete cycling <b>Pager Tenders</b> across 5 Flyovers to reach <b>100%
-                                Municipal Influence</b>, then conquer the 4-Star Grand Finale!</div>
-                    </div>
-                </div>
+                </section>
 
-                <div class="keys-strip">
-                    <span><b>WASD</b> Walk / Drive</span>
-                    <span><b>SHIFT</b> VIP Boost / Sprint</span>
-                    <span><b>F</b> Steal / Swap Ride</span>
-                    <span><b>LMB / J</b> Attack / Shoot / Bomb</span>
-                    <span><b>1-4 / Q</b> Select Weapon</span>
-                    <span><b>SPACE / B</b> ₹500 Bribe</span>
-                    <span><b>E</b> Interact / Bribe</span>
-                    <span><b>H</b> Horn / Siren / Bell</span>
-                    <span><b>C</b> Camera Mode</span>
-                </div>
-
-                <button class="cta" id="playBtn">PLAY TENDER RAJ</button>
+                <footer class="gunda-footer">
+                    <div class="gunda-actions">
+                        <button class="gunda-cta" id="playBtn">START GAME</button>
+                        <button class="gunda-sec-btn" id="menuHelpBtn" type="button">CONTROLS</button>
+                    </div>
+                    <div class="gunda-credits">GundaRaaj – Loot City • Desktop &amp; Mobile WebGL Edition</div>
+                </footer>
             </div>
         </div>
 

@@ -1715,3 +1715,344 @@ canvas#radarCanvas {
         max-width: 220px;
     }
 }
+
+/* =========================================================================
+   GUNDARAAJ – LOOT CITY: CINEMATIC NON-SCROLLABLE START SCREEN
+   ========================================================================= */
+.modal-bg.gunda-start-bg {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100dvh;
+    max-height: 100dvh;
+    overflow: hidden;
+    background:
+        radial-gradient(circle at 72% 32%, rgba(249, 115, 22, 0.16) 0%, transparent 48%),
+        radial-gradient(circle at 50% 45%, rgba(9, 13, 24, 0.42) 0%, rgba(5, 8, 16, 0.88) 70%, rgba(2, 4, 10, 0.96) 100%);
+    padding:
+        max(14px, env(safe-area-inset-top))
+        max(16px, env(safe-area-inset-right))
+        max(14px, env(safe-area-inset-bottom))
+        max(16px, env(safe-area-inset-left));
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 40;
+}
+
+.modal-bg.gunda-start-bg.hidden {
+    display: none;
+}
+
+.gunda-menu {
+    width: 100%;
+    max-width: 780px;
+    height: 100%;
+    max-height: min(680px, calc(100dvh - 28px));
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: clamp(8px, 1.6vh, 18px);
+    overflow: hidden;
+}
+
+.gunda-header {
+    text-align: center;
+    flex-shrink: 0;
+}
+
+.gunda-kicker {
+    display: inline-block;
+    font-size: clamp(9px, 1.3vw, 11px);
+    font-weight: 800;
+    letter-spacing: 2.6px;
+    color: #fb923c;
+    background: rgba(249, 115, 22, 0.12);
+    border: 1px solid rgba(249, 115, 22, 0.35);
+    padding: 3px 12px;
+    border-radius: 999px;
+    margin-bottom: 6px;
+}
+
+.gunda-title {
+    margin: 0;
+    font-size: clamp(2.1rem, 6.4vw, 4.1rem);
+    font-weight: 900;
+    line-height: 0.96;
+    letter-spacing: -1px;
+    color: #f8fafc;
+    text-shadow:
+        0 4px 22px rgba(249, 115, 22, 0.42),
+        0 2px 0 #0f172a;
+}
+
+.gunda-subtitle {
+    font-size: clamp(0.95rem, 2.4vw, 1.35rem);
+    font-weight: 900;
+    letter-spacing: 6px;
+    color: #facc15;
+    margin-top: 2px;
+    text-shadow: 0 2px 12px rgba(250, 204, 21, 0.32);
+}
+
+.gunda-tagline {
+    margin: 4px 0 0;
+    font-size: clamp(11px, 1.5vw, 13px);
+    font-weight: 600;
+    color: #94a3b8;
+    letter-spacing: 0.5px;
+}
+
+.gunda-missions-wrap {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    background: rgba(9, 13, 24, 0.72);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border: 1px solid rgba(248, 250, 252, 0.12);
+    border-radius: 18px;
+    padding: clamp(10px, 1.8vh, 16px) clamp(12px, 2vw, 18px);
+    box-shadow: 0 18px 42px rgba(0, 0, 0, 0.55);
+    overflow: hidden;
+}
+
+.gunda-section-lbl {
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 1.4px;
+    color: #cbd5e1;
+    margin-bottom: clamp(6px, 1.2vh, 10px);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+}
+
+.gunda-section-lbl span {
+    font-weight: 600;
+    color: #94a3b8;
+    letter-spacing: 0.2px;
+    font-size: 10px;
+}
+
+.gunda-mission-grid {
+    display: flex;
+    flex-direction: column;
+    gap: clamp(5px, 1vh, 8px);
+    min-height: 0;
+}
+
+.gunda-mission-card {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    text-align: left;
+    background: rgba(15, 23, 42, 0.72);
+    border: 1px solid rgba(148, 163, 184, 0.18);
+    border-radius: 12px;
+    padding: clamp(7px, 1.2vh, 11px) 14px;
+    color: #f8fafc;
+}
+
+.gm-icon {
+    font-size: clamp(16px, 2.2vh, 21px);
+    width: clamp(30px, 4vh, 36px);
+    height: clamp(30px, 4vh, 36px);
+    border-radius: 10px;
+    background: rgba(248, 250, 252, 0.06);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.gm-info {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+}
+
+.gm-name {
+    font-size: clamp(11px, 1.55vh, 14px);
+    font-weight: 800;
+    letter-spacing: 0.4px;
+    color: #f8fafc;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.gm-meta {
+    font-size: clamp(10px, 1.25vh, 11.5px);
+    color: #94a3b8;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.gm-arrow {
+    font-size: 18px;
+    font-weight: 900;
+    color: #64748b;
+    transition: color 0.14s ease, transform 0.14s ease;
+}
+
+.gunda-mission-card.selected .gm-arrow,
+.gunda-mission-card:hover .gm-arrow {
+    color: #fb923c;
+    transform: translateX(2px);
+}
+
+.gunda-footer {
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+}
+
+.gunda-actions {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    width: 100%;
+}
+
+.gunda-cta {
+    background: linear-gradient(135deg, #f97316, #dc2626);
+    color: #ffffff;
+    border: 1.5px solid rgba(254, 240, 138, 0.45);
+    border-radius: 12px;
+    padding: clamp(10px, 1.6vh, 13px) clamp(24px, 4vw, 38px);
+    font-size: clamp(13px, 1.8vh, 16px);
+    font-weight: 900;
+    letter-spacing: 1.2px;
+    cursor: pointer;
+    box-shadow: 0 8px 24px rgba(239, 68, 68, 0.35);
+    transition: transform 0.12s ease, filter 0.12s ease;
+}
+
+.gunda-cta:hover {
+    filter: brightness(1.08);
+    transform: translateY(-1px);
+}
+
+.gunda-cta:active {
+    transform: scale(0.97);
+}
+
+.gunda-sec-btn {
+    background: rgba(15, 23, 42, 0.8);
+    color: #cbd5e1;
+    border: 1px solid rgba(148, 163, 184, 0.3);
+    border-radius: 12px;
+    padding: clamp(10px, 1.6vh, 13px) 16px;
+    font-size: clamp(11px, 1.5vh, 13px);
+    font-weight: 800;
+    letter-spacing: 0.8px;
+    cursor: pointer;
+    transition: background 0.12s ease, color 0.12s ease;
+}
+
+.gunda-sec-btn:hover {
+    background: rgba(30, 41, 59, 0.95);
+    color: #f8fafc;
+}
+
+.gunda-credits {
+    font-size: 10px;
+    color: #64748b;
+    letter-spacing: 0.6px;
+}
+
+/* Mobile Portrait compact scaling (zero scroll) */
+@media (max-width: 600px) {
+    .gunda-menu {
+        max-height: calc(100dvh - 16px);
+        gap: 8px;
+    }
+
+    .gunda-tagline,
+    .gunda-section-lbl span,
+    .gm-meta {
+        display: none;
+    }
+
+    .gunda-mission-card {
+        padding: 8px 10px;
+        gap: 10px;
+    }
+
+    .gm-name {
+        font-size: 11.5px;
+    }
+}
+
+/* Mobile / Short Landscape compact 2-column grid (zero scroll) */
+@media (orientation: landscape) and (max-height: 540px) {
+    .gunda-menu {
+        max-width: 920px;
+        max-height: calc(100dvh - 14px);
+        gap: 6px;
+    }
+
+    .gunda-kicker,
+    .gunda-tagline,
+    .gunda-credits,
+    .gm-meta {
+        display: none;
+    }
+
+    .gunda-title {
+        font-size: 1.75rem;
+    }
+
+    .gunda-subtitle {
+        font-size: 0.85rem;
+        letter-spacing: 4px;
+    }
+
+    .gunda-missions-wrap {
+        padding: 8px 12px;
+    }
+
+    .gunda-section-lbl {
+        margin-bottom: 5px;
+        font-size: 10px;
+    }
+
+    .gunda-mission-grid {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 6px;
+    }
+
+    .gunda-mission-card {
+        padding: 6px 10px;
+        gap: 8px;
+    }
+
+    .gm-icon {
+        width: 26px;
+        height: 26px;
+        font-size: 14px;
+    }
+
+    .gm-name {
+        font-size: 11px;
+    }
+
+    .gunda-cta,
+    .gunda-sec-btn {
+        padding: 7px 18px;
+        font-size: 12px;
+    }
+}
