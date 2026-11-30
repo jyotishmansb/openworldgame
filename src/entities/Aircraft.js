@@ -252,7 +252,11 @@ export function updatePlayerFlying(dt, a) {
 
     a.x = clamp(a.x + a.vx * dt, WORLD_WEST - 120, WORLD_EAST + 120);
     a.z = clamp(a.z + a.vz * dt, -WORLD_HALF - 120, WORLD_HALF + 120);
-    a.y = clamp(a.y + a.vy * dt, groundY, 420);
+    const maxAlt = 95;
+    if (a.y > 85 && a.vy > 0) {
+        a.vy *= Math.max(0, 1 - (a.y - 85) / 10);
+    }
+    a.y = clamp(a.y + a.vy * dt, groundY, maxAlt);
 
     if (a.y <= groundY + 0.05) {
         a.y = groundY;

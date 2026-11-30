@@ -12,10 +12,83 @@ export function initThree() {
     renderer.shadowMap.type = THREE.PCFShadowMap;
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color('#38bdf8');
-    scene.fog = new THREE.FogExp2('#93c5fd', 0.0014);
+    scene.background = new THREE.Color('#bae6fd');
+    scene.fog = new THREE.FogExp2('#bae6fd', 0.0018);
 
-    const camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerHeight, 0.4, 720);
+    const camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerHeight, 0.4, 1650);
+
+    // Gradient sky dome (warm horizon -> crisp mid-sky -> deep zenith)
+    const skyGeo = new THREE.SphereGeometry(1400, 20, 12);
+    const posAttr = skyGeo.attributes.position;
+    const skyColors = new Float32Array(posAttr.count * 3);
+    const cZenith = new THREE.Color('#0284c7');
+    const cMid = new THREE.Color('#38bdf8');
+    const cHorizon = new THREE.Color('#dbeafe');
+    const cWarm = new THREE.Color('#fde68a');
+    const tmpCol = new THREE.Color();
+    for (let i = 0; i < posAttr.count; i++) {
+        const vx = posAttr.getX(i);
+        const vy = posAttr.getY(i);
+        const vz = posAttr.getZ(i);
+        const h = Math.max(0, Math.min(1, vy / 1400));
+        if (h < 0.22) {
+            tmpCol.copy(cHorizon).lerp(cMid, h / 0.22);
+        } else {
+            tmpCol.copy(cMid).lerp(cZenith, (h - 0.22) / 0.78);
+        }
+        // Subtle warm sun glow on the horizon toward sunLight (65, 92, 52)
+        const sunDot = Math.max(0, (vx * 0.65 + vz * 0.52) / 1400);
+        tmpCol.lerp(cWarm, Math.pow(sunDot, 3) * (1 - h) * 0.45);
+        skyColors[i * 3] = tmpCol.r;
+        skyColors[i * 3 + 1] = tmpCol.g;
+        skyColors[i * 3 + 2] = tmpCol.b;
+    }
+    skyGeo.setAttribute('color', new THREE.BufferAttribute(skyColors, 3));
+    const skyDome = new THREE.Mesh(
+        skyGeo,
+        new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false, depthWrite: false })
+    );
+    scene.add(skyDome);
+
+    // Extended outer sea & coastal horizon ring so ground/sea never end as a flat rectangle
+    const outerSea = new THREE.Mesh(
+        new THREE.PlaneGeometry(3400, 3400),
+        new THREE.MeshLambertMaterial({ color: '#0e7490' })
+    );
+    outerSea.rotation.x = -Math.PI / 2;
+    outerSea.position.y = -1.15;
+    scene.add(outerSea);
+
+    // Distant low-poly mountain/coastal ridge silhouette around the horizon
+    const ridgeMat = new THREE.MeshLambertMaterial({ color: '#475569' });
+    const ridgeGeo = new THREE.ConeGeometry(130, 85, 5);
+    for (let ri = 0; ri < 26; ri++) {
+        const ang = (ri / 26) * Math.PI * 2;
+        const distR = 1080 + (ri % 3) * 75;
+        const mtn = new THREE.Mesh(ridgeGeo, ridgeMat);
+        mtn.position.set(Math.cos(ang) * distR, 28 + (ri % 4) * 8, Math.sin(ang) * distR);
+        mtn.scale.set(1.2 + (ri % 3) * 0.35, 0.8 + (ri % 4) * 0.3, 1.0);
+        mtn.rotation.y = ang;
+        scene.add(mtn);
+    }
+
+    // Lightweight high-altitude cloud puffs
+    const cloudMat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.76 });
+    const cloudGeo = new THREE.SphereGeometry(14, 7, 5);
+    for (let ci = 0; ci < 12; ci++) {
+        const ang = (ci / 12) * Math.PI * 2 + 0.2;
+        const rad = 260 + (ci % 3) * 190;
+        const cy = 108 + (ci % 4) * 12;
+        const cg = new THREE.Group();
+        cg.position.set(Math.cos(ang) * rad, cy, Math.sin(ang) * rad);
+        for (let pi = 0; pi < 3; pi++) {
+            const puff = new THREE.Mesh(cloudGeo, cloudMat);
+            puff.position.set((pi - 1) * 16, (pi === 1 ? 4 : 0), (pi % 2) * 6);
+            puff.scale.set(1.4, 0.55, 1.0);
+            cg.add(puff);
+        }
+        scene.add(cg);
+    }
 
     const hemi = new THREE.HemisphereLight('#fff4de', '#475569', 0.98);
     scene.add(hemi);

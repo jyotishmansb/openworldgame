@@ -306,13 +306,17 @@ if (ui.muteBtn) {
     });
 }
 
-ui.btnEnter.addEventListener('click', () => {
-    handleEnterExitVehicle();
-});
+if (ui.btnEnter) {
+    ui.btnEnter.addEventListener('click', () => {
+        handleEnterExitVehicle();
+    });
+}
 
-ui.btnAttack.addEventListener('click', () => {
-    performAttack();
-});
+if (ui.btnAttack) {
+    ui.btnAttack.addEventListener('click', () => {
+        performAttack();
+    });
+}
 
 if (ui.enterPill) {
     ui.enterPill.addEventListener('click', () => {
@@ -326,11 +330,13 @@ if (ui.btnKick) {
     });
 }
 
-ui.btnWeapon.addEventListener('click', () => {
-    if (state.player && !state.player.vehicle) {
-        selectWeapon((state.player.weapon % 4) + 1);
-    }
-});
+if (ui.btnWeapon) {
+    ui.btnWeapon.addEventListener('click', () => {
+        if (state.player && !state.player.vehicle) {
+            selectWeapon((state.player.weapon % 4) + 1);
+        }
+    });
+}
 
 if (ui.bribeOfficePill) {
     ui.bribeOfficePill.addEventListener('click', () => {
@@ -383,13 +389,17 @@ if (ui.kabzaRetryBtn) {
     });
 }
 
-ui.btnBribe.addEventListener('click', () => {
-    triggerBribe();
-});
+if (ui.btnBribe) {
+    ui.btnBribe.addEventListener('click', () => {
+        triggerBribe();
+    });
+}
 
-ui.btnHorn.addEventListener('click', () => {
-    triggerHornOrBell();
-});
+if (ui.btnHorn) {
+    ui.btnHorn.addEventListener('click', () => {
+        triggerHornOrBell();
+    });
+}
 
 // --- Touch Virtual Joystick ---
 if (ui.joyBtn) {

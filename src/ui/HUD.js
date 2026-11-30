@@ -12,28 +12,31 @@ let _lastRadarTime = 0;
 
 export function updateWeaponUI() {
     const p = state.player;
-    if (!p || !ui.btnAttackLbl) return;
+    if (!p || !ui.btnWeaponLbl) return;
     const key = `${p.weapon}|${p.vehicle ? 1 : 0}|${p.magAmmo}|${p.ammoGun}|${p.ammoBomb}|${p.reloadTimer > 0 ? 1 : 0}`;
     if (key === _lastWeaponKey) return;
     _lastWeaponKey = key;
     if (p.weapon === 1) {
-        ui.btnAttackLbl.textContent = '✊ Punch';
-        ui.btnAttackSub.textContent = p.vehicle ? 'Honk / Ram' : 'Fast Combo';
+        if (ui.btnAttackLbl) ui.btnAttackLbl.textContent = '✊ Punch';
+        if (ui.btnAttackSub) ui.btnAttackSub.textContent = p.vehicle ? 'Honk / Ram' : 'Fast Combo';
         ui.btnWeaponLbl.textContent = '✊ Fists';
+        if (ui.btnWeaponSub) ui.btnWeaponSub.textContent = 'Melee • Q / 1-4';
     } else if (p.weapon === 2) {
-        ui.btnAttackLbl.textContent = '🏏 Whack';
-        ui.btnAttackSub.textContent = p.vehicle ? 'Honk / Ram' : 'Heavy Knockback';
+        if (ui.btnAttackLbl) ui.btnAttackLbl.textContent = '🏏 Whack';
+        if (ui.btnAttackSub) ui.btnAttackSub.textContent = p.vehicle ? 'Honk / Ram' : 'Heavy Knockback';
         ui.btnWeaponLbl.textContent = '🏏 Lathi';
+        if (ui.btnWeaponSub) ui.btnWeaponSub.textContent = 'Heavy Melee • Q / 1-4';
     } else if (p.weapon === 3) {
-        ui.btnAttackLbl.textContent = p.reloadTimer > 0 ? '🔄 Reload' : '🔫 Shoot';
-        ui.btnAttackSub.textContent = p.reloadTimer > 0 ? 'Reloading...' : `${p.magAmmo}/${p.ammoGun} [R]`;
-        ui.btnWeaponLbl.textContent = '🔫 Katta';
+        if (ui.btnAttackLbl) ui.btnAttackLbl.textContent = p.reloadTimer > 0 ? '🔄 Reload' : '🔫 Shoot';
+        if (ui.btnAttackSub) ui.btnAttackSub.textContent = p.reloadTimer > 0 ? 'Reloading...' : `${p.magAmmo}/${p.ammoGun} [R]`;
+        ui.btnWeaponLbl.textContent = p.reloadTimer > 0 ? '🔄 Katta (Reload)' : '🔫 Katta';
+        if (ui.btnWeaponSub) ui.btnWeaponSub.textContent = p.reloadTimer > 0 ? 'Reloading...' : `Ammo ${p.magAmmo}/${p.ammoGun} [R]`;
     } else if (p.weapon === 4) {
-        ui.btnAttackLbl.textContent = '💣 Lob Bomb';
-        ui.btnAttackSub.textContent = `BOMBS: ${p.ammoBomb}`;
+        if (ui.btnAttackLbl) ui.btnAttackLbl.textContent = '💣 Lob Bomb';
+        if (ui.btnAttackSub) ui.btnAttackSub.textContent = `BOMBS: ${p.ammoBomb}`;
         ui.btnWeaponLbl.textContent = '💣 Petrol Bomb';
+        if (ui.btnWeaponSub) ui.btnWeaponSub.textContent = `Bombs: ${p.ammoBomb} • Q / 1-4`;
     }
-    ui.btnWeaponSub.textContent = '1-4 / Q to Swap';
 }
 
 export function syncHUD() {
@@ -78,8 +81,8 @@ export function syncHUD() {
         if (ui.modeBadge) ui.modeBadge.textContent = `${a.spec.icon} ${a.spec.name} • ALT ${Math.max(0, Math.round(a.y - 1.6))}m`;
         if (ui.speedBadge) ui.speedBadge.textContent = `${Math.round(a.speed * 3.6)} km/h`;
         if (ui.vehHpBlock) ui.vehHpBlock.classList.remove('visible');
-        ui.btnEnterLbl.textContent = '🚶 Exit';
-        ui.btnAttack.classList.add('disabled');
+        if (ui.btnEnterLbl) ui.btnEnterLbl.textContent = '🚶 Exit';
+        if (ui.btnAttack) ui.btnAttack.classList.add('disabled');
         if (ui.sandCargoBlock) ui.sandCargoBlock.classList.remove('visible');
     } else if (p.vehicle) {
         const v = p.vehicle;
@@ -91,8 +94,8 @@ export function syncHUD() {
             ui.vehHpVal.textContent = `${vp}%`;
             ui.vehHpFill.style.width = `${vp}%`;
         }
-        ui.btnEnterLbl.textContent = '🚶 Exit';
-        ui.btnAttack.classList.remove('disabled');
+        if (ui.btnEnterLbl) ui.btnEnterLbl.textContent = '🚶 Exit';
+        if (ui.btnAttack) ui.btnAttack.classList.remove('disabled');
         if (ui.sandCargoBlock) {
             const showCargo = v.kind === 'tipper';
             ui.sandCargoBlock.classList.toggle('visible', showCargo);
@@ -108,8 +111,8 @@ export function syncHUD() {
         if (ui.modeBadge) ui.modeBadge.textContent = `🚶 On Foot • ${wStr}`;
         if (ui.speedBadge) ui.speedBadge.textContent = `${Math.round(Math.hypot(p.vx, p.vz) * 2.5)} km/h`;
         if (ui.vehHpBlock) ui.vehHpBlock.classList.remove('visible');
-        ui.btnEnterLbl.textContent = state.nearVeh ? '🚗 Steal' : '🚗 Enter';
-        ui.btnAttack.classList.remove('disabled');
+        if (ui.btnEnterLbl) ui.btnEnterLbl.textContent = state.nearVeh ? '🚗 Steal' : '🚗 Enter';
+        if (ui.btnAttack) ui.btnAttack.classList.remove('disabled');
         if (ui.sandCargoBlock) ui.sandCargoBlock.classList.remove('visible');
     }
     updateWeaponUI();
@@ -129,8 +132,8 @@ export function syncHUD() {
         ui.pagerDist.textContent = `${Math.round(dist2D(px, pz, state.mission.tx, state.mission.tz))}m`;
     }
 
-    ui.cdBribe.style.width = `${(p.bribeCd / CDS.BRIBE) * 100}%`;
-    ui.btnBribe.classList.toggle('disabled', p.bribeCd > 0 || state.cash < COSTS.BRIBE || state.stars >= 3);
+    if (ui.cdBribe) ui.cdBribe.style.width = `${(p.bribeCd / CDS.BRIBE) * 100}%`;
+    if (ui.btnBribe) ui.btnBribe.classList.toggle('disabled', p.bribeCd > 0 || state.cash < COSTS.BRIBE || state.stars >= 3);
     if (ui.cdFlare) ui.cdFlare.style.width = '0%';
 
     if (state.customWaypoint && dist2D(px, pz, state.customWaypoint.x, state.customWaypoint.z) < 12) {
