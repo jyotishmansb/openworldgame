@@ -92,12 +92,12 @@ export function spawnVehicleEffectParticle(x, y, z, kind) {
     });
 }
 
-export function spawnExplodingVehicleParts(v, maxParts = 10) {
-    if (!v || !v.body || !v.body.children.length) return;
+export function spawnExplodingVehicleParts(v, maxParts = 4) {
+    if (!v || !v.body || v.body.children.length <= 1) return;
     v.root.updateMatrixWorld(true);
 
-    // Collect separable children (wheels, bumpers, grille, mirrors, hull/cab, etc.)
-    const candidates = [...v.body.children];
+    // Keep index 0 (main hull/chassis) as the blackened wreck; detach a few outer parts
+    const candidates = v.body.children.slice(1);
     const step = candidates.length > maxParts ? Math.ceil(candidates.length / maxParts) : 1;
     let spawned = 0;
 
@@ -105,7 +105,7 @@ export function spawnExplodingVehicleParts(v, maxParts = 10) {
         const part = candidates[idx];
         if (!part) continue;
 
-        if (_flyingParts.length >= 28) {
+        if (_flyingParts.length >= 20) {
             const old = _flyingParts.shift();
             engine.scene.remove(old.mesh);
         }
@@ -122,25 +122,19 @@ export function spawnExplodingVehicleParts(v, maxParts = 10) {
         const baseAng = (Math.abs(dx) + Math.abs(dz) > 0.1)
             ? Math.atan2(dz, dx) + (Math.random() - 0.5) * 0.9
             : Math.random() * Math.PI * 2;
-        const spd = 7 + Math.random() * 11;
+        const spd = 7 + Math.random() * 10;
         _flyingParts.push({
             mesh: part,
             vx: Math.cos(baseAng) * spd,
-            vy: 6.5 + Math.random() * 8.5,
+            vy: 6.5 + Math.random() * 7.5,
             vz: Math.sin(baseAng) * spd,
             rx: (Math.random() - 0.5) * 11,
             ry: (Math.random() - 0.5) * 11,
             rz: (Math.random() - 0.5) * 9,
-            life: 1.65 + Math.random() * 0.45,
-            maxLife: 2.1
+            life: 1.55 + Math.random() * 0.4,
+            maxLife: 1.95
         });
         spawned++;
-    }
-
-    // Hide remaining intact body & contact shadow so vehicle no longer appears intact
-    v.body.visible = false;
-    for (const c of v.root.children) {
-        if (c !== v.body) c.visible = false;
     }
 }
 

@@ -92,6 +92,8 @@ export function damagePlayer(amount) {
     }
 }
 
+let _wreckMat = null;
+
 function triggerVehicleFinalExplosion(v) {
     const { scene } = engine;
     if (v.dead) return;
@@ -104,6 +106,14 @@ function triggerVehicleFinalExplosion(v) {
     v.isPolicePatrol = false;
     v.vx = 0;
     v.vz = 0;
+    v.vy = Math.max(v.vy || 0, 4.5);
+    v.rollVel = (Math.random() < 0.5 ? 1 : -1) * 1.2;
+    if (v.body) {
+        if (!_wreckMat) _wreckMat = new THREE.MeshLambertMaterial({ color: '#1f2937' });
+        v.body.traverse((child) => {
+            if (child.isMesh) child.material = _wreckMat;
+        });
+    }
     if (v.riderVisual) {
         if (v.riderVisual.parent) v.riderVisual.parent.remove(v.riderVisual);
         v.riderVisual = null;
@@ -139,7 +149,7 @@ function triggerVehicleFinalExplosion(v) {
     sfx.explosion();
     if (state._bigBoomBatch <= 2) {
         state.shake = Math.max(state.shake, 0.78);
-        spawnExplodingVehicleParts(v, 10);
+        spawnExplodingVehicleParts(v, 4);
         spawnBurst(v.x, (v.y || 0) + 1.3, v.z, '#fef08a', 8, 14, 0.35);
         spawnBurst(v.x, (v.y || 0) + 1.2, v.z, '#f97316', 14, 15, 0.6);
         spawnBurst(v.x, (v.y || 0) + 1.1, v.z, '#334155', 10, 9, 0.8);
@@ -155,7 +165,7 @@ function triggerVehicleFinalExplosion(v) {
             shockwaves.push({ mesh: swMesh, age: 0, maxAge: 0.4, maxRadius: 11.5 });
         }
     } else {
-        spawnExplodingVehicleParts(v, 6);
+        spawnExplodingVehicleParts(v, 3);
         spawnBurst(v.x, (v.y || 0) + 1.1, v.z, '#f97316', 6, 10, 0.45);
     }
 }
