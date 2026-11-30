@@ -9,7 +9,7 @@ import { spawnBurst } from '../systems/Pools.js';
 import { getRiverTerrainHeight } from '../systems/Terrain.js';
 import { spawnVehicle } from '../entities/VehicleManager.js';
 import { spawnNpc } from '../npc/NPCManager.js';
-import { addHeat } from '../police/WantedSystem.js';
+import { addHeat, canStartMission } from '../police/WantedSystem.js';
 import { engine, state } from '../core/State.js';
 
 export const MIN_SAND_DELIVERY = 40; // Configurable minimum % required for delivery
@@ -66,6 +66,7 @@ function failSandMission(v, reason) {
     const { scene } = engine;
     if (v) {
         v.sandLoad = 0;
+        v.sandLoadingStarted = false;
         v.hadSandRun = false;
         v.sandSpilled = false;
         v.sandWarnStage = 0;
@@ -92,7 +93,44 @@ function failSandMission(v, reason) {
     }
 }
 
+export function tryStartSandMining() {
+    if (state.mode !== 'PLAYING' || !state.player) return false;
+    const p = state.player;
+    const px = p.vehicle ? p.vehicle.x : p.x;
+    const pz = p.vehicle ? p.vehicle.z : p.z;
+    let nearSz = null;
+    for (const sz of state.sandZones) {
+        if (dist2D(px, pz, sz.x, sz.z) < sz.r + 6) {
+            nearSz = sz;
+            break;
+        }
+    }
+    if (!nearSz) return false;
+
+    if (!canStartMission(true)) return true;
+
+    const v = p.vehicle;
+    if (!v || v.kind !== 'tipper') {
+        showToast('🚚 Bring a Sand Tipper truck near the beach JCB and press [E]!', '#facc15');
+        return true;
+    }
+    if (v.sandLoad >= 100) {
+        showToast('🚚 Tipper is already 100% loaded! Drive to Sand Storage Dumpyard!', '#4ade80');
+        return true;
+    }
+    if (!v.sandLoadingStarted) {
+        v.sandLoadingStarted = true;
+        v.sandSpilled = false;
+        v.hadSandRun = false;
+        v.sandWarnStage = 0;
+        sfx.tenderWin();
+        showToast('⛏️ SAND MINING STARTED! Stay under the JCB to load sand!', '#facc15');
+    }
+    return true;
+}
+
 export function restartSandMission() {
+    if (!canStartMission(true)) return;
     const p = state.player;
     const tv = (p && p.vehicle && p.vehicle.kind === 'tipper') ? p.vehicle : state.lastSandTipper;
     if (tv) {
@@ -234,7 +272,8 @@ export function updateSandMining(dt) {
     }
 
     for (const sz of state.sandZones) {
-        const isPlayerLoading = isTipper && dist2D(v.x, v.z, sz.x, sz.z) < sz.r && Math.hypot(v.vx, v.vz) < 5.5 && v.sandLoad < 100;
+        const inZoneSlow = isTipper && dist2D(v.x, v.z, sz.x, sz.z) < sz.r && Math.hypot(v.vx, v.vz) < 5.5 && v.sandLoad < 100;
+        const isPlayerLoading = inZoneSlow && !!v.sandLoadingStarted && state.stars === 0;
         sz.active = isPlayerLoading;
         if (isPlayerLoading) {
             sz.scoopPhase += dt * 3.8;
@@ -245,7 +284,10 @@ export function updateSandMining(dt) {
             }
             pillMsg = `⛏️ JCB LOADING SAND: ${Math.round(v.sandLoad)}%`;
             if (prevLoad <= 1) { v.sandSpilled = false; v.hadSandRun = false; v.sandWarnStage = 0; }
-            if (v.sandLoad >= 100) v.hadSandRun = true;
+            if (v.sandLoad >= 100) {
+                v.hadSandRun = true;
+                v.sandLoadingStarted = false;
+            }
             if (prevLoad < 100 && v.sandLoad >= 100) {
                 sfx.tenderWin();
                 showToast('🚚 TIPPER 100% LOADED! Deliver to Sand Storage Dumpyard or Buyers!', '#4ade80');
@@ -256,7 +298,13 @@ export function updateSandMining(dt) {
             const px = v ? v.x : p.x;
             const pz = v ? v.z : p.z;
             if (!pillMsg && dist2D(px, pz, sz.x, sz.z) < sz.r + 6) {
-                pillMsg = '⛏️ Find a truck and Load the sand, drive to sand storage, protect sand from rival gang';
+                if (state.stars > 0) {
+                    pillMsg = `🔒 SAND MINING LOCKED — Lose Wanted (${'★'.repeat(state.stars)})`;
+                } else if (isTipper && v.sandLoad < 100) {
+                    pillMsg = '⛏️ [E] START SAND MINING — Load Sand at Beach JCB!';
+                } else {
+                    pillMsg = '⛏️ Find a truck & press [E] near beach JCB to load sand!';
+                }
             }
         }
         if (sz.boomGroup && sz.armGroup) {

@@ -4,7 +4,7 @@ import { ui } from '../ui/DOM.js';
 import { showToast, setNews, spawnComicPopup } from '../ui/Notifications.js';
 import { spawnBurst } from '../systems/Pools.js';
 import { spawnNpc } from '../npc/NPCManager.js';
-import { addHeat } from '../police/WantedSystem.js';
+import { addHeat, canStartMission } from '../police/WantedSystem.js';
 import { applyShopStageVisuals, emitShopDebris } from '../world/DestructibleShops.js';
 import { state } from '../core/State.js';
 
@@ -147,6 +147,7 @@ export function tryCollectHafta() {
     if (p.vehicle || p.aircraft) {
         const shVeh = findNearestEligibleShop(p.vehicle ? p.vehicle.x : p.x, p.vehicle ? p.vehicle.z : p.z, 4.8);
         if (shVeh) {
+            if (!canStartMission(true)) return true;
             showToast('🚶 Step out of vehicle to collect Hafta!', '#facc15');
             return true;
         }
@@ -155,6 +156,7 @@ export function tryCollectHafta() {
 
     const shop = findNearestEligibleShop(p.x, p.z, 4.4);
     if (!shop) return false;
+    if (!canStartMission(true)) return true;
 
     const amt = HAFTA_AMOUNTS[shop.type] || 600;
     const label = SHOP_LABELS[shop.type] || 'Shop';

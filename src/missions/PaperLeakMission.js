@@ -10,6 +10,7 @@ import { spawnVehicle } from '../entities/VehicleManager.js';
 import { spawnNpc } from '../npc/NPCManager.js';
 import { spawnBarricade } from '../world/Props.js';
 import { pointInsideBuilding } from '../systems/Collision.js';
+import { canStartMission } from '../police/WantedSystem.js';
 import { engine, state } from '../core/State.js';
 
 export const MEDIA_INCIDENT_WEIGHTS = {
@@ -465,6 +466,7 @@ function spawnRouteObstacles(route) {
 export function startPaperLeakMission() {
     if (state.paperLeak && state.paperLeak.active) return;
     if (!state.paperSites) return;
+    if (!canStartMission(true)) return;
     const ps = state.paperSites;
     ps.paperBundle.visible = false;
 

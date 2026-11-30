@@ -8,7 +8,7 @@ import {
     _cashNotePool, _particlePool, state
 } from './core/State.js';
 import { setTipperCrashHandler, setShopImpactHandler } from './systems/Collision.js';
-import { spillSandCargo, triggerHydraulicSandDump, restartSandMission } from './missions/SandMining.js';
+import { spillSandCargo, triggerHydraulicSandDump, restartSandMission, tryStartSandMining } from './missions/SandMining.js';
 import { tryOfficeBribe } from './missions/BribeOffices.js';
 import { startKabzaMission, tryStartKabza } from './missions/KabzaMission.js';
 import { startPaperLeakMission, tryStartOrDeliverPaperLeak } from './missions/PaperLeakMission.js';
@@ -125,7 +125,7 @@ window.addEventListener('keydown', (e) => {
         triggerBribe();
     } else if (e.code === 'KeyE') {
         if (!e.repeat) {
-            tryStreetPoliceBribe() || tryOfficeBribe() || tryStartKabza() || tryStartOrDeliverPaperLeak() || tryEatChaiSamosa() || tryCollectHafta();
+            tryStreetPoliceBribe() || tryOfficeBribe() || tryStartKabza() || tryStartOrDeliverPaperLeak() || tryStartSandMining() || tryEatChaiSamosa() || tryCollectHafta();
         }
     } else if (e.code === 'KeyV') {
         if (!e.repeat) tryCollectHafta();

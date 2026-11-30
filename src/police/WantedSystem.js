@@ -19,6 +19,24 @@ export function isPaperLeakActive() {
     return !!(state.paperLeak && state.paperLeak.active);
 }
 
+let _lastMissionBlockToastAt = -9999;
+
+export function canStartMission(showFeedback = true, throttleMs = 0) {
+    if (state.stars > 0) {
+        if (showFeedback) {
+            const now = performance.now();
+            if (throttleMs <= 0 || now - _lastMissionBlockToastAt >= throttleMs) {
+                _lastMissionBlockToastAt = now;
+                sfx.denied();
+                const starsTxt = '★'.repeat(Math.min(5, state.stars));
+                showToast(`🚨 MISSION BLOCKED (${starsTxt}) — Police are looking for you! Lose your wanted level before starting a mission.`, '#ef4444');
+            }
+        }
+        return false;
+    }
+    return state.mode === 'PLAYING';
+}
+
 export function clearWantedStars() {
     state.stars = 0;
     state.heat = 0;

@@ -10,6 +10,7 @@ import { clearCustomWaypoint } from '../ui/Map.js';
 import { createHumanRig } from '../entities/HumanRig.js';
 import { spawnVehicle } from '../entities/VehicleManager.js';
 import { spawnNpc } from '../npc/NPCManager.js';
+import { canStartMission } from '../police/WantedSystem.js';
 import { engine, state } from '../core/State.js';
 
 const KABZA_SAVE_KEY = 'dalal_raj_kabza_unlocked_v1';
@@ -432,6 +433,7 @@ function createRajuMistri(plot) {
 
 export function startKabzaMission(plot) {
     if (!plot || plot.unlocked || state.kabza) return;
+    if (!canStartMission(true)) return;
     state.lastKabzaPlot = plot;
     resetPlotWalls(plot);
 
@@ -824,7 +826,11 @@ export function updateKabzaMission(dt) {
         const modalOpen = ui.kabzaResultModal && ui.kabzaResultModal.classList.contains('visible');
         if (ui.kabzaPromptPill) {
             if (nearPlot && !modalOpen) {
-                ui.kabzaPromptPill.textContent = `[E] KABZA KARO — ZAMEEN KABZA (${nearPlot.name})`;
+                if (state.stars > 0) {
+                    ui.kabzaPromptPill.textContent = `🔒 ZAMEEN KABZA LOCKED — Lose Wanted (${'★'.repeat(state.stars)})`;
+                } else {
+                    ui.kabzaPromptPill.textContent = `[E] KABZA KARO — ZAMEEN KABZA (${nearPlot.name})`;
+                }
                 ui.kabzaPromptPill.classList.add('visible');
             } else {
                 ui.kabzaPromptPill.classList.remove('visible');
