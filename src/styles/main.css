@@ -32,6 +32,7 @@ body {
     font-family: 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
     color: #f8fafc;
     touch-action: none;
+    overscroll-behavior: none;
 }
 
 #viewport {
@@ -1443,6 +1444,59 @@ canvas#radarCanvas {
     text-transform: uppercase;
 }
 
+/* MOBILE-ONLY ACTION BUTTONS (hidden on desktop) */
+#mobileActions {
+    display: none;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    flex-wrap: wrap;
+    max-width: 196px;
+}
+
+.m-act-btn {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    border: 1.5px solid rgba(248, 250, 252, 0.28);
+    background: rgba(15, 23, 42, 0.72);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    color: #f8fafc;
+    font-size: 18px;
+    line-height: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 4px 12px rgba(2, 6, 23, 0.45);
+    cursor: pointer;
+    touch-action: none;
+    transition: transform 0.08s ease, background 0.1s ease, border-color 0.1s ease;
+}
+
+.m-act-btn.m-primary {
+    width: 52px;
+    height: 52px;
+    font-size: 21px;
+    border-color: rgba(250, 204, 21, 0.65);
+    background: rgba(220, 38, 38, 0.72);
+}
+
+.m-act-btn.m-air-btn {
+    display: none;
+}
+
+.m-act-btn.pressed,
+.m-act-btn:active {
+    transform: scale(0.9);
+    background: rgba(250, 204, 21, 0.35);
+    border-color: #fde047;
+}
+
+.m-act-btn.m-hidden {
+    display: none !important;
+}
+
 @media (max-width: 820px) {
     .hud-top {
         grid-template-columns: 1fr 1fr;
@@ -1457,20 +1511,207 @@ canvas#radarCanvas {
         display: none;
     }
 
-    #radarWrap {
-        width: 118px;
-        height: 118px;
+    .stats-grid {
+        grid-template-columns: repeat(2, 1fr);
+    }
+}
+
+/* DEDICATED MOBILE TOUCH LAYOUT (Portrait & Landscape, never on Desktop) */
+@media (hover: none) and (pointer: coarse) {
+    #hud {
+        padding:
+            calc(8px + env(safe-area-inset-top)) calc(10px + env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) calc(10px + env(safe-area-inset-left));
     }
 
-    .act-k {
+    .controls-hint {
+        display: none !important;
+    }
+
+    /* Compact top-right minimap on mobile */
+    #radarWrap {
+        position: fixed;
+        top: calc(8px + env(safe-area-inset-top));
+        right: calc(10px + env(safe-area-inset-right));
+        width: 86px;
+        height: 86px;
+        border-width: 2.5px;
+        box-shadow: 0 0 0 2px #facc15, 0 4px 14px rgba(0, 0, 0, 0.5);
+        z-index: 25;
+    }
+
+    .radar-north {
+        font-size: 9px;
+        top: 1px;
+    }
+
+    /* Shift top-right stats left of the compact minimap */
+    .hud-top {
+        grid-template-columns: 1fr auto;
+        align-items: start;
+        gap: 6px;
+    }
+
+    .hud-right {
+        margin-right: 94px;
+        align-items: flex-end;
+    }
+
+    .gta-stats {
+        padding: 5px 8px;
+        min-width: 145px;
+        gap: 4px;
+    }
+
+    .cash-val {
+        font-size: 13px;
+    }
+
+    .star {
+        font-size: 13px;
+    }
+
+    .bar-lbl {
+        font-size: 10px;
+    }
+
+    .bar-track {
+        height: 6px;
+    }
+
+    .hud-center {
+        grid-column: 1 / -1;
+        max-width: calc(100vw - 116px);
+    }
+
+    #kabzaHud,
+    #paperHud,
+    #sandHud {
+        min-width: 205px;
+        max-width: calc(100vw - 120px);
+        padding: 6px 8px;
+        font-size: 10px;
+    }
+
+    .status-pill {
+        font-size: 11px;
+        padding: 4px 10px;
+    }
+
+    #toastFeed {
+        top: calc(56px + env(safe-area-inset-top));
+        max-width: calc(100vw - 130px);
+    }
+
+    .toast {
+        font-size: 11px;
+        padding: 6px 12px;
+    }
+
+    /* Mobile-only virtual joystick at bottom-left */
+    #touchJoyWrap {
+        display: block;
+        position: fixed;
+        left: calc(14px + env(safe-area-inset-left));
+        bottom: calc(14px + env(safe-area-inset-bottom));
+        z-index: 30;
+        touch-action: none;
+    }
+
+    #joyBase {
+        width: 100px;
+        height: 100px;
+        background: rgba(15, 23, 42, 0.48);
+        border: 2px solid rgba(248, 250, 252, 0.35);
+        backdrop-filter: blur(4px);
+    }
+
+    #joyKnob {
+        width: 40px;
+        height: 40px;
+        left: 28px;
+        top: 28px;
+    }
+
+    /* Mobile action buttons + compact weapon button at bottom-right */
+    .actions-bar {
+        position: fixed;
+        right: calc(12px + env(safe-area-inset-right));
+        bottom: calc(12px + env(safe-area-inset-bottom));
+        flex-direction: column;
+        align-items: flex-end;
+        gap: 8px;
+        z-index: 30;
+    }
+
+    #mobileActions {
+        display: flex;
+    }
+
+    .act-btn.weapon-modern {
+        padding: 6px 11px;
+        border-radius: 12px;
+        gap: 6px;
+    }
+
+    .act-btn.weapon-modern .act-k {
         display: none;
     }
 
-    .act-btn {
-        padding: 5px 8px;
+    .act-btn.weapon-modern .act-n {
+        font-size: 12px;
     }
 
-    .stats-grid {
-        grid-template-columns: repeat(2, 1fr);
+    .act-btn.weapon-modern .act-s {
+        font-size: 9px;
+    }
+}
+
+@media (hover: none) and (pointer: coarse) and (orientation: portrait) {
+    #radarWrap {
+        width: 78px;
+        height: 78px;
+    }
+
+    .hud-right {
+        margin-right: 86px;
+    }
+
+    #joyBase {
+        width: 92px;
+        height: 92px;
+    }
+
+    #joyKnob {
+        width: 36px;
+        height: 36px;
+        left: 26px;
+        top: 26px;
+    }
+
+    .m-act-btn {
+        width: 40px;
+        height: 40px;
+        font-size: 16px;
+    }
+
+    .m-act-btn.m-primary {
+        width: 48px;
+        height: 48px;
+        font-size: 19px;
+    }
+}
+
+@media (hover: none) and (pointer: coarse) and (orientation: landscape) {
+    #radarWrap {
+        width: 86px;
+        height: 86px;
+    }
+
+    .hud-center {
+        max-width: 55vw;
+    }
+
+    #mobileActions {
+        max-width: 220px;
     }
 }

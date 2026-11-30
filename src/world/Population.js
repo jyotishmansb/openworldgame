@@ -143,13 +143,13 @@ export function spawnInitialTrafficAndCrowd() {
         if (dist2D(rx, rz, 0, 20) > 35) spawnNpc('cop', rx, rz);
     }
 
-    // Interactive Azadi Protest Rallies & Election Rallies (real NPCs: punch, kick, shoot, or ram with full physics)
-    spawnAzadiProtestRally(0, 102);
-    spawnAzadiProtestRally(-66, 46);
-    spawnElectionRally(66, -46, 'CHAIWALA', '#15803d');
-    spawnElectionRally(112, 102, 'CHAIWALA', '#15803d');
-    spawnElectionRally(-66, -46, 'PAPPU', '#2563eb');
-    spawnElectionRally(-112, 102, 'PAPPU', '#2563eb');
+    // Interactive Azadi Protest Rallies & Election Rallies (placed in outer city wards far from start)
+    spawnAzadiProtestRally(168, 224);
+    spawnAzadiProtestRally(-224, 168);
+    spawnElectionRally(224, -168, 'CHAIWALA', '#15803d');
+    spawnElectionRally(168, -224, 'CHAIWALA', '#15803d');
+    spawnElectionRally(-168, -224, 'PAPPU', '#2563eb');
+    spawnElectionRally(-224, -168, 'PAPPU', '#2563eb');
 
     const bridgeCar = spawnVehicle('car', 345, BRIDGE_Z + 2.4, Math.PI / 2, true, '#38bdf8');
     bridgeCar.isIslandTraffic = true;

@@ -21,21 +21,25 @@ export function updateWeaponUI() {
         if (ui.btnAttackSub) ui.btnAttackSub.textContent = p.vehicle ? 'Honk / Ram' : 'Fast Combo';
         ui.btnWeaponLbl.textContent = '✊ Fists';
         if (ui.btnWeaponSub) ui.btnWeaponSub.textContent = 'Melee • Q / 1-4';
+        if (ui.mBtnAttack) ui.mBtnAttack.textContent = '✊';
     } else if (p.weapon === 2) {
         if (ui.btnAttackLbl) ui.btnAttackLbl.textContent = '🏏 Whack';
         if (ui.btnAttackSub) ui.btnAttackSub.textContent = p.vehicle ? 'Honk / Ram' : 'Heavy Knockback';
         ui.btnWeaponLbl.textContent = '🏏 Lathi';
         if (ui.btnWeaponSub) ui.btnWeaponSub.textContent = 'Heavy Melee • Q / 1-4';
+        if (ui.mBtnAttack) ui.mBtnAttack.textContent = '🏏';
     } else if (p.weapon === 3) {
         if (ui.btnAttackLbl) ui.btnAttackLbl.textContent = p.reloadTimer > 0 ? '🔄 Reload' : '🔫 Shoot';
         if (ui.btnAttackSub) ui.btnAttackSub.textContent = p.reloadTimer > 0 ? 'Reloading...' : `${p.magAmmo}/${p.ammoGun} [R]`;
         ui.btnWeaponLbl.textContent = p.reloadTimer > 0 ? '🔄 Katta (Reload)' : '🔫 Katta';
         if (ui.btnWeaponSub) ui.btnWeaponSub.textContent = p.reloadTimer > 0 ? 'Reloading...' : `Ammo ${p.magAmmo}/${p.ammoGun} [R]`;
+        if (ui.mBtnAttack) ui.mBtnAttack.textContent = '🔫';
     } else if (p.weapon === 4) {
         if (ui.btnAttackLbl) ui.btnAttackLbl.textContent = '💣 Lob Bomb';
         if (ui.btnAttackSub) ui.btnAttackSub.textContent = `BOMBS: ${p.ammoBomb}`;
         ui.btnWeaponLbl.textContent = '💣 Petrol Bomb';
         if (ui.btnWeaponSub) ui.btnWeaponSub.textContent = `Bombs: ${p.ammoBomb} • Q / 1-4`;
+        if (ui.mBtnAttack) ui.mBtnAttack.textContent = '💣';
     }
 }
 
@@ -116,6 +120,21 @@ export function syncHUD() {
         if (ui.sandCargoBlock) ui.sandCargoBlock.classList.remove('visible');
     }
     updateWeaponUI();
+
+    if (ui.mobileActions) {
+        const onFoot = !p.vehicle && !p.aircraft;
+        const inAir = !!p.aircraft;
+        const canEnter = !!(p.vehicle || p.aircraft || state.nearVeh || state.nearAircraft);
+        const canShoot = onFoot || (p.vehicle && p.vehicle.kind === 'tipper');
+        if (ui.mBtnKick) ui.mBtnKick.classList.toggle('m-hidden', !onFoot);
+        if (ui.mBtnEnter) {
+            ui.mBtnEnter.classList.toggle('m-hidden', !canEnter);
+            ui.mBtnEnter.textContent = (p.vehicle || p.aircraft) ? '🚶' : '🚗';
+        }
+        if (ui.mBtnAttack) ui.mBtnAttack.classList.toggle('m-hidden', !canShoot);
+        if (ui.mBtnClimb) ui.mBtnClimb.style.display = inAir ? 'flex' : 'none';
+        if (ui.mBtnDesc) ui.mBtnDesc.style.display = inAir ? 'flex' : 'none';
+    }
 
     if (ui.infVal && ui.infFill && ui.rankLbl) {
         const infPct = Math.round(state.influence);

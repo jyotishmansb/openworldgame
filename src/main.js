@@ -91,23 +91,18 @@ export function startNewCampaign() {
 
     spawnInitialTrafficAndCrowd();
 
-    const vipSuv = spawnVehicle('suv', 0, 20, Math.PI, false, '#ffffff');
-    vipSuv.driver = 'PLAYER';
-    p.vehicle = vipSuv;
-    p.x = vipSuv.x;
-    p.y = vipSuv.y;
-    p.z = vipSuv.z;
-    p.yaw = vipSuv.yaw;
-    p.rig.root.visible = false;
+    // Spawn the White VIP SUV parked nearby while the player starts on foot
+    spawnVehicle('suv', 4.5, 20, Math.PI, false, '#ffffff');
+    p.vehicle = null;
+    p.rig.root.visible = true;
 
     ui.startModal.classList.add('hidden');
     ui.helpModal.classList.add('hidden');
     ui.victoryModal.classList.add('hidden');
     ui.hud.classList.add('visible');
 
-    sfx.doorHijack();
-    showToast('🚙 Started in flashing White VIP SUV! Press [F] to swap rides!', '#facc15');
-    setNews('ELECTION SEASON OPENS: Fixer takes to the streets in flashing White VIP SUV!');
+    showToast('🚶 Welcome to Dalal Raj! Your White VIP SUV is parked nearby [F]!', '#facc15');
+    setNews('ELECTION SEASON OPENS: The Fixer hits the streets on foot with a White VIP SUV on standby!');
 
     assignNextMission();
 }
@@ -401,19 +396,14 @@ if (ui.btnHorn) {
     });
 }
 
-// --- Touch Virtual Joystick ---
-if (ui.joyBtn) {
-    ui.joyBtn.addEventListener('click', () => {
-        const isVis = ui.touchJoyWrap.style.display === 'block';
-        ui.touchJoyWrap.style.display = isVis ? 'none' : 'block';
-    });
-}
-
+// --- Touch Virtual Joystick (Mobile Multitouch) ---
 function handleJoyTouch(e) {
+    if (!ui.joyBase || !ui.joyKnob) return;
     const rect = ui.joyBase.getBoundingClientRect();
+    if (!rect.width) return;
     const cx = rect.left + rect.width / 2;
     const cy = rect.top + rect.height / 2;
-    const touch = Array.from(e.touches).find(t => t.identifier === joy.id) || e.touches[0];
+    const touch = Array.from(e.touches).find(t => t.identifier === joy.id);
     if (!touch) return;
     const maxR = rect.width / 2;
     let dx = touch.clientX - cx;
@@ -429,22 +419,70 @@ function handleJoyTouch(e) {
     joy.active = true;
 }
 
+function resetJoystick() {
+    joy.active = false;
+    joy.dx = 0;
+    joy.dy = 0;
+    joy.id = null;
+    if (ui.joyKnob) ui.joyKnob.style.transform = 'translate(0px, 0px)';
+}
+
 if (ui.touchJoyWrap) {
     ui.touchJoyWrap.addEventListener('touchstart', (e) => {
-        joy.id = e.changedTouches[0].identifier;
-        handleJoyTouch(e);
+        e.preventDefault();
+        if (joy.id === null && e.changedTouches.length > 0) {
+            joy.id = e.changedTouches[0].identifier;
+            handleJoyTouch(e);
+        }
     }, { passive: false });
     window.addEventListener('touchmove', (e) => {
-        if (joy.active) handleJoyTouch(e);
-    }, { passive: false });
-    window.addEventListener('touchend', () => {
-        if (joy.active) {
-            joy.active = false;
-            joy.dx = 0; joy.dy = 0; joy.id = null;
-            ui.joyKnob.style.transform = 'translate(0px, 0px)';
+        if (joy.active && Array.from(e.touches).some(t => t.identifier === joy.id)) {
+            e.preventDefault();
+            handleJoyTouch(e);
         }
-    });
+    }, { passive: false });
+    const onJoyRelease = (e) => {
+        if (joy.id !== null && Array.from(e.changedTouches).some(t => t.identifier === joy.id)) {
+            resetJoystick();
+        }
+    };
+    window.addEventListener('touchend', onJoyRelease, { passive: true });
+    window.addEventListener('touchcancel', onJoyRelease, { passive: true });
 }
+
+// --- Mobile Action Buttons (Multitouch-Safe) ---
+function bindMobileHoldButton(el, onStart, onEnd) {
+    if (!el) return;
+    el.addEventListener('touchstart', (e) => {
+        e.preventDefault();
+        el.classList.add('pressed');
+        onStart();
+    }, { passive: false });
+    const release = (e) => {
+        e.preventDefault();
+        el.classList.remove('pressed');
+        if (onEnd) onEnd();
+    };
+    el.addEventListener('touchend', release, { passive: false });
+    el.addEventListener('touchcancel', release, { passive: false });
+}
+
+bindMobileHoldButton(ui.mBtnAttack, () => {
+    const p = state.player;
+    if (p && p.weapon === 3) aimState.holdingFire = true;
+    performAttack();
+}, () => {
+    aimState.holdingFire = false;
+});
+
+bindMobileHoldButton(ui.mBtnKick, () => performKickAttack());
+bindMobileHoldButton(ui.mBtnSprint, () => { keys['ShiftLeft'] = true; }, () => { keys['ShiftLeft'] = false; });
+bindMobileHoldButton(ui.mBtnEnter, () => handleEnterExitVehicle());
+bindMobileHoldButton(ui.mBtnInteract, () => {
+    tryStreetPoliceBribe() || tryOfficeBribe() || tryStartKabza() || tryStartOrDeliverPaperLeak() || tryStartSandMining() || tryEatChaiSamosa() || tryCollectHafta();
+});
+bindMobileHoldButton(ui.mBtnClimb, () => { keys['Space'] = true; }, () => { keys['Space'] = false; });
+bindMobileHoldButton(ui.mBtnDesc, () => { keys['ShiftLeft'] = true; }, () => { keys['ShiftLeft'] = false; });
 
 // --- Window Blur Cleanup ---
 window.addEventListener('blur', () => {
@@ -452,19 +490,29 @@ window.addEventListener('blur', () => {
     aimState.holdingBomb = false;
     aimState.bombAiming = false;
     for (const k in keys) keys[k] = false;
-    joy.active = false; joy.dx = 0; joy.dy = 0;
+    resetJoystick();
+    [ui.mBtnAttack, ui.mBtnKick, ui.mBtnSprint, ui.mBtnEnter, ui.mBtnInteract, ui.mBtnClimb, ui.mBtnDesc].forEach(b => {
+        if (b) b.classList.remove('pressed');
+    });
     camOrbit.dragging = false;
     if (state.player) state.player.isBlocking = false;
 });
 
-// --- Window Resize ---
-window.addEventListener('resize', () => {
+// --- Window Resize & Mobile Orientation ---
+function handleViewportResize() {
     const { renderer, camera } = engine;
     if (!renderer || !camera) return;
-    camera.aspect = window.innerWidth / window.innerHeight;
+    const w = window.innerWidth;
+    const h = Math.max(1, window.innerHeight);
+    camera.aspect = w / h;
     camera.updateProjectionMatrix();
-    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setSize(w, h);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+}
+window.addEventListener('resize', handleViewportResize);
+window.addEventListener('orientationchange', () => {
+    handleViewportResize();
+    setTimeout(handleViewportResize, 120);
 });
 
 // --- Main Animation Loop ---
