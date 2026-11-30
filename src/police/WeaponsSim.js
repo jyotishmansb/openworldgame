@@ -51,16 +51,17 @@ export function detonateBomb(bx, by, bz) {
     }
 
     for (const v of state.vehicles) {
+        if (v.dead) continue;
         const d = dist2D(bx, bz, v.x, v.z);
         if (d < blastRadius) {
             const factor = 1 - d / blastRadius;
-            const dmg = 35 + factor * 65;
-            damageVehicle(v, dmg);
+            const dmg = Math.round(40 + factor * 45);
+            damageVehicle(v, dmg, true);
             const dirX = d > 0.1 ? (v.x - bx) / d : rand(-1, 1);
             const dirZ = d > 0.1 ? (v.z - bz) / d : rand(-1, 1);
-            v.vx += dirX * (11 * factor);
-            v.vz += dirZ * (11 * factor);
-            v.vy += 6 * factor;
+            v.vx += dirX * (9.5 * factor);
+            v.vz += dirZ * (9.5 * factor);
+            v.vy += 4.8 * factor;
         }
     }
 
@@ -323,7 +324,7 @@ export function updateBombs(dt) {
         }
 
         for (const v of state.vehicles) {
-            if (state.player && v === state.player.vehicle) continue;
+            if (v.dead || (state.player && v === state.player.vehicle)) continue;
             if (dist2D(b.x, b.z, v.x, v.z) < v.spec.radius + 0.3) {
                 b.fuse = 0; break;
             }

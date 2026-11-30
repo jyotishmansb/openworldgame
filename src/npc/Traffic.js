@@ -2,14 +2,51 @@ import { ROADS, WORLD_WEST, WORLD_EAST, WORLD_HALF, BRIDGE_Z, WEST_BRIDGE_Z } fr
 import { clamp, lerp, dist2D, rand, pick, lerpAngle } from '../utils/Math.js';
 import { sfx } from '../systems/Audio.js';
 import { showToast, spawnComicPopup } from '../ui/Notifications.js';
-import { acquireBulletMesh, spawnBurst } from '../systems/Pools.js';
+import { acquireBulletMesh, spawnBurst, spawnVehicleEffectParticle } from '../systems/Pools.js';
 import { pushOutOfBuildings, sampleFlyoverSurface } from '../systems/Collision.js';
 import { resolveVehicleCollision, stepVehicleImpactMotion } from '../systems/VehicleCollision.js';
 import { spawnVehicle } from '../entities/VehicleManager.js';
 import { spawnNpc } from '../npc/NPCManager.js';
-import { addHeat, isSandRunActive, isPaperLeakActive, knockBarricade } from '../police/WantedSystem.js';
+import { addHeat, damageVehicle, isSandRunActive, isPaperLeakActive, knockBarricade } from '../police/WantedSystem.js';
 import { damageKabzaWallSection } from '../missions/KabzaMission.js';
 import { engine, state } from '../core/State.js';
+
+function updateVehicleDamageEffects(v, dt, px, pz) {
+    if (!v || (!v.onFire && !v.dead && v.hp >= v.maxHp * 0.75)) return;
+    const dToPlayer = dist2D(px, pz, v.x, v.z);
+
+    if (v.dead) {
+        if (v.wreckTimer > 0) v.wreckTimer = Math.max(0, v.wreckTimer - dt);
+        if (v.wreckTimer <= 0) return;
+    }
+
+    // Distance-based LOD: skip far effects, throttle mid-distance
+    if (dToPlayer > 95) return;
+    const lodMult = dToPlayer > 50 ? 0.35 : 1.0;
+
+    v._fxCd = (v._fxCd || 0) - dt * lodMult;
+    if (v._fxCd > 0) return;
+
+    const ex = v.dead ? v.x : (v.x + Math.sin(v.yaw) * (v.spec.halfL * 0.45));
+    const ey = (v.y || 0) + (v.dead ? 0.45 : (v.spec.seatY || 1.0) * 0.85);
+    const ez = v.dead ? v.z : (v.z + Math.cos(v.yaw) * (v.spec.halfL * 0.45));
+
+    if (v.dead) {
+        v._fxCd = 0.24;
+        spawnVehicleEffectParticle(ex, ey, ez, 'flame');
+        if (Math.random() < 0.5) spawnVehicleEffectParticle(ex, ey + 0.35, ez, 'darkSmoke');
+    } else if (v.onFire || v.damageStage >= 3) {
+        v._fxCd = 0.16;
+        spawnVehicleEffectParticle(ex, ey, ez, 'flame');
+        if (Math.random() < 0.65) spawnVehicleEffectParticle(ex, ey + 0.35, ez, 'smoke');
+    } else if (v.damageStage === 2) {
+        v._fxCd = 0.22;
+        spawnVehicleEffectParticle(ex, ey, ez, 'darkSmoke');
+    } else if (v.damageStage === 1) {
+        v._fxCd = 0.36;
+        spawnVehicleEffectParticle(ex, ey, ez, 'smoke');
+    }
+}
 
 export function updateTrafficAndPoliceVehicles(dt, px, py, pz) {
     const { mats, scene } = engine;
@@ -31,7 +68,15 @@ export function updateTrafficAndPoliceVehicles(dt, px, py, pz) {
 
     for (let i = state.vehicles.length - 1; i >= 0; i--) {
         const v = state.vehicles[i];
+        updateVehicleDamageEffects(v, dt, px, pz);
         if (v === p.vehicle) continue;
+
+        // Clean up cooled-down non-mission wrecks when far from player
+        if (v.dead && v.wreckTimer <= 0 && !v.isKabzaVehicle && !v.isSandRival && dist2D(px, pz, v.x, v.z) > 75) {
+            scene.remove(v.root);
+            state.vehicles.splice(i, 1);
+            continue;
+        }
 
         if (v.friendlyTimer > 0) {
             v.friendlyTimer = Math.max(0, v.friendlyTimer - dt);

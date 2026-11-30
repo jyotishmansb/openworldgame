@@ -1,12 +1,14 @@
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.164.1/build/three.module.js';
 import { COSTS } from '../config/constants.js';
-import { clamp, rand } from '../utils/Math.js';
+import { clamp, dist2D, rand } from '../utils/Math.js';
 import { sfx } from '../systems/Audio.js';
 import { ui } from '../ui/DOM.js';
-import { showToast } from '../ui/Notifications.js';
+import { showToast, spawnComicPopup } from '../ui/Notifications.js';
+import { spawnBurst, spawnExplodingVehicleParts, spawnVehicleEffectParticle } from '../systems/Pools.js';
 import { updateWeaponUI } from '../ui/HUD.js';
 import { resetHumanRigPose } from '../entities/HumanRig.js';
 import { finishKabzaMission } from '../missions/KabzaMission.js';
-import { engine, state } from '../core/State.js';
+import { engine, shockwaves, state } from '../core/State.js';
 
 export function isSandRunActive() {
     const p = state.player;
@@ -90,9 +92,117 @@ export function damagePlayer(amount) {
     }
 }
 
-export function damageVehicle(v, amount) {
-    if (!v) return;
+function triggerVehicleFinalExplosion(v) {
+    const { scene } = engine;
+    if (v.dead) return;
+    v.dead = true;
+    v.onFire = false;
+    v.damageStage = 4;
+    v.wreckTimer = 16.0;
+    v._fxCd = 0;
+    v.driver = 'PARKED';
+    v.isPolicePatrol = false;
+    v.vx = 0;
+    v.vz = 0;
+    if (v.riderVisual) {
+        if (v.riderVisual.parent) v.riderVisual.parent.remove(v.riderVisual);
+        v.riderVisual = null;
+    }
+
+    // Eject player if inside the exploding vehicle
+    const p = state.player;
+    if (p && p.vehicle === v) {
+        p.vehicle = null;
+        p.x = v.x + 2.5;
+        p.y = (v.y || 0) + 1.0;
+        p.z = v.z + 2.5;
+        p.vy = 6.5;
+        p.vx = rand(-5, 5);
+        p.vz = rand(-5, 5);
+        if (p.rig) {
+            resetHumanRigPose(p.rig);
+            p.rig.root.visible = true;
+        }
+        damagePlayer(25);
+        showToast('💥 Vehicle exploded! Bail out!', '#ef4444');
+    }
+
+    // Limit simultaneous large explosion effects to protect FPS
+    const now = state.time || 0;
+    if (now - (state._lastBigBoomAt || -10) > 0.25) {
+        state._lastBigBoomAt = now;
+        state._bigBoomBatch = 1;
+    } else {
+        state._bigBoomBatch = (state._bigBoomBatch || 0) + 1;
+    }
+
+    sfx.explosion();
+    if (state._bigBoomBatch <= 2) {
+        state.shake = Math.max(state.shake, 0.78);
+        spawnExplodingVehicleParts(v, 10);
+        spawnBurst(v.x, (v.y || 0) + 1.3, v.z, '#fef08a', 8, 14, 0.35);
+        spawnBurst(v.x, (v.y || 0) + 1.2, v.z, '#f97316', 14, 15, 0.6);
+        spawnBurst(v.x, (v.y || 0) + 1.1, v.z, '#334155', 10, 9, 0.8);
+        spawnComicPopup(v.x, (v.y || 0) + 3.0, v.z, '💥 KA-BOOM!', '#f97316');
+
+        if (shockwaves.length < 4) {
+            const swMesh = new THREE.Mesh(
+                new THREE.SphereGeometry(1.0, 10, 8),
+                new THREE.MeshBasicMaterial({ color: '#ff7a18', transparent: true, opacity: 0.75, depthWrite: false })
+            );
+            swMesh.position.set(v.x, (v.y || 0) + 0.7, v.z);
+            scene.add(swMesh);
+            shockwaves.push({ mesh: swMesh, age: 0, maxAge: 0.4, maxRadius: 11.5 });
+        }
+    } else {
+        spawnExplodingVehicleParts(v, 6);
+        spawnBurst(v.x, (v.y || 0) + 1.1, v.z, '#f97316', 6, 10, 0.45);
+    }
+}
+
+export function damageVehicle(v, amount, fromBomb = false) {
+    if (!v || v.dead) return;
+    if (fromBomb) {
+        v.bombHits = (v.bombHits || 0) + 1;
+        if (!v.onFire && v.bombHits === 1) {
+            // First bomb hit: ignite vehicle (fire + smoke) while keeping model & colors 100% intact
+            v.onFire = true;
+            v.damageStage = 3;
+            v._fxCd = 0;
+            v.hp = Math.max(1, Math.min(v.hp, Math.floor((v.maxHp || 100) * 0.45)));
+            for (let fi = 0; fi < 3; fi++) {
+                spawnVehicleEffectParticle(
+                    v.x + Math.sin(v.yaw) * (v.spec.halfL * 0.45) + rand(-0.4, 0.4),
+                    (v.y || 0) + (v.spec.seatY || 1.0) * 0.9,
+                    v.z + Math.cos(v.yaw) * (v.spec.halfL * 0.45) + rand(-0.4, 0.4),
+                    fi < 2 ? 'flame' : 'smoke'
+                );
+            }
+            spawnComicPopup(v.x, (v.y || 0) + 2.2, v.z, '🔥 ON FIRE!', '#f97316');
+            return;
+        }
+        // Second bomb hit on already-burning vehicle: immediate breakup explosion
+        v.hp = 0;
+        triggerVehicleFinalExplosion(v);
+        return;
+    }
+
     v.hp = Math.max(0, v.hp - amount);
+    const ratio = v.maxHp > 0 ? v.hp / v.maxHp : 0;
+    const prevStage = v.damageStage || 0;
+    if (v.hp <= 0) {
+        triggerVehicleFinalExplosion(v);
+    } else if (ratio <= 0.25) {
+        v.onFire = true;
+        v.damageStage = 3;
+        if (prevStage < 3) {
+            spawnComicPopup(v.x, (v.y || 0) + 2.2, v.z, '🔥 ON FIRE!', '#f97316');
+        }
+    } else if (ratio <= 0.48) {
+        v.damageStage = 2;
+    } else if (ratio <= 0.75) {
+        v.damageStage = 1;
+    }
 }
 
 export function knockBarricade(b, vx, vz, vy = 8) {
