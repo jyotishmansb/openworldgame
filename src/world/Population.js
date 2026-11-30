@@ -18,9 +18,7 @@ function spawnAzadiProtestRally(cx, cz) {
         new THREE.MeshBasicMaterial({ color: '#ff7a18', side: THREE.DoubleSide, transparent: true, opacity: 0.5 })
     );
     aura.rotation.x = -Math.PI / 2; aura.position.y = 0.12;
-    const sign = makeSignSprite('✊ AZADI PROTEST RALLY', '#ea580c', '#fef08a');
-    sign.position.set(0, 4.2, 0);
-    g.add(aura, sign);
+    g.add(aura);
     scene.add(g);
 
     for (let i = 0; i < 10; i++) {
@@ -57,9 +55,7 @@ function spawnElectionRally(cx, cz, candidate = 'CHAIWALA', color = '#15803d') {
     aura.rotation.x = -Math.PI / 2; aura.position.y = 0.12;
     const podium = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.85, 1.8), new THREE.MeshStandardMaterial({ color, roughness: 0.65 }));
     podium.position.set(0, 0.42, 0); podium.castShadow = true;
-    const sign = makeSignSprite(`🗳️ VOTE FOR ${candidate}!`, color, '#fef08a');
-    sign.position.set(0, 4.2, 0);
-    g.add(aura, podium, sign);
+    g.add(aura, podium);
     scene.add(g);
 
     for (let i = 0; i < 10; i++) {

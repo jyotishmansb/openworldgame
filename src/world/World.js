@@ -264,7 +264,7 @@ export function buildMetropolis() {
 
     addLandmarkPad(HOSPITAL_POS, '🏥 CIVIL HOSPITAL', '#dc2626', 'hospital', '🏥');
     addLandmarkPad(POLICE_HQ_POS, '🚓 POLICE HQ', '#2563eb', 'police', '🚓');
-    addLandmarkPad(PARTY_HQ_POS, '🏛️ PARTY HQ', '#16a34a', 'party', '🏛️');
+    addLandmarkPad(PARTY_HQ_POS, '🏛️ PARTY HQ', '#1d4ed8', 'party', '🏛️');
     addLandmarkPad(VICTORY_STAGE_POS, '🏆 MUNICIPAL HQ', '#ff7a18', 'victory', '🏆');
     addLandmarkPad(VIDHAN_BHAVAN_POS, '🏛️ VIDHAN BHAVAN', '#eab308', 'vidhan', '🏛️');
     addLandmarkPad(METRO_STATION_POS, '🚊 RAJDHANI METRO', '#0284c7', 'metro', '🚊');

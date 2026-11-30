@@ -19,10 +19,10 @@ export function buildBribeOffices(city) {
     const netaGroup = new THREE.Group();
     netaGroup.position.set(nx, 0, nz);
 
-    const partySaffron = new THREE.MeshStandardMaterial({ color: '#ff7a18', roughness: 0.55 });
-    const partyGreen = new THREE.MeshStandardMaterial({ color: '#16a34a', roughness: 0.55 });
-    const partyWhite = new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.5 });
-    const carpetMat = new THREE.MeshStandardMaterial({ color: '#dc2626', roughness: 0.85 });
+    const partySaffron = new THREE.MeshStandardMaterial({ color: '#1e3a8a', roughness: 0.45 });
+    const partyGreen = new THREE.MeshStandardMaterial({ color: '#facc15', roughness: 0.4 });
+    const partyWhite = new THREE.MeshStandardMaterial({ color: '#2563eb', roughness: 0.5 });
+    const carpetMat = new THREE.MeshStandardMaterial({ color: '#f59e0b', roughness: 0.85 });
 
     const nPlinth = new THREE.Mesh(new THREE.BoxGeometry(15.2, 0.7, 11.4), mats.darkConc);
     nPlinth.position.set(0, 0.35, -6.2); nPlinth.receiveShadow = true;
@@ -78,20 +78,20 @@ export function buildBribeOffices(city) {
         netaGroup.add(flagPole, flagCloth);
     });
 
-    const bbTex = makeBillboardTexture('NETAJI BAILOUT HQ', 'INSTANT CASE DISMISSAL', '#16a34a', '#fef08a');
+    const bbTex = makeBillboardTexture('NETAJI BAILOUT HQ', 'INSTANT CASE DISMISSAL', '#1d4ed8', '#fef08a');
     const bbBoard = new THREE.Mesh(new THREE.BoxGeometry(8.2, 3.2, 0.28), new THREE.MeshLambertMaterial({ map: bbTex }));
     bbBoard.position.set(0, 9.6, -2.4);
 
     const nRing = new THREE.Mesh(
         new THREE.RingGeometry(6.5, 8.0, 24),
-        new THREE.MeshBasicMaterial({ color: '#22c55e', side: THREE.DoubleSide })
+        new THREE.MeshBasicMaterial({ color: '#3b82f6', side: THREE.DoubleSide })
     );
     nRing.rotation.x = -Math.PI / 2;
     nRing.position.set(0, 0.14, 3.5);
 
     const nBeacon = new THREE.Mesh(
         new THREE.CylinderGeometry(1.1, 2.2, 68, 12, 1, true),
-        new THREE.MeshBasicMaterial({ color: '#22c55e', transparent: true, opacity: 0.28, side: THREE.DoubleSide, depthWrite: false })
+        new THREE.MeshBasicMaterial({ color: '#3b82f6', transparent: true, opacity: 0.28, side: THREE.DoubleSide, depthWrite: false })
     );
     nBeacon.position.set(0, 34, 3.5);
     nBeacon.visible = false;

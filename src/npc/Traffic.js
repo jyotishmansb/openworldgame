@@ -12,7 +12,7 @@ import { damageKabzaWallSection } from '../missions/KabzaMission.js';
 import { engine, state } from '../core/State.js';
 
 function updateVehicleDamageEffects(v, dt, px, pz) {
-    if (!v || (!v.onFire && !v.dead && v.hp >= v.maxHp * 0.75)) return;
+    if (!v || (!v.onFire && !v.dead)) return;
     const dToPlayer = dist2D(px, pz, v.x, v.z);
 
     if (v.dead) {
@@ -292,9 +292,6 @@ export function updateTrafficAndPoliceVehicles(dt, px, py, pz) {
         v.body.rotation.x = lerp(v.body.rotation.x, v.pitchKick || 0, Math.min(1, dt * 11));
         const vSpd = Math.hypot(v.vx, v.vz);
         v.wheels.forEach((w) => { w.rotation.x += vSpd * dt * 1.4; });
-        if (v.grounded && vSpd > 6 && (Math.abs(v.angVel || 0) > 1.8 || v.stunTimer > 0.4) && Math.random() < dt * 12 && dist2D(px, pz, v.x, v.z) < 60) {
-            spawnBurst(v.x, v.y + 0.15, v.z, '#cbd5e1', 1, 2.5, 0.3);
-        }
 
         if (v.kind === 'police' && v.beaconA && v.beaconB) {
             const alt = Math.floor(state.time * 11) % 2 === 0;

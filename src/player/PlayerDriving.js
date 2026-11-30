@@ -97,22 +97,28 @@ export function updatePlayerDriving(dt, v) {
                 spillSandCargo(v, 10, true);
             }
             if (v.airtime > 0.52) {
-                state.shake = Math.max(state.shake, 0.42);
-                spawnBurst(v.x, v.y + 0.3, v.z, '#e2e8f0', 10, 8, 0.5);
-                state.cash += 250; state.stats.cashCollected += 250;
-                spawnComicPopup(v.x, v.y + 3.0, v.z, 'STUNT JUMP! +₹250', '#ff7a18');
-                setNews(`STUNT ALERT: Unlicensed ${v.spec.name} clears incomplete flyover gap at full speed!`);
+                state.shake = Math.max(state.shake, 0.35);
+                spawnBurst(v.x, v.y + 0.3, v.z, '#e2e8f0', 8, 7, 0.45);
+                if (v._stuntEligible) {
+                    state.cash += 250;
+                    state.stats.cashCollected += 250;
+                    state.stats.stuntsLanded = (state.stats.stuntsLanded || 0) + 1;
+                    spawnComicPopup(v.x, v.y + 3.0, v.z, 'STUNT JUMP! +₹250', '#ff7a18');
+                    setNews(`STUNT ALERT: Unlicensed ${v.spec.name} clears flyover gap at full speed!`);
+                }
             }
             v.vy = 0; v.grounded = true; v.airtime = 0;
+            v._stuntEligible = !!surf.onFlyover;
         }
     } else {
         const prevY = v.y;
         v.y = surf.h; v.grounded = true; v.airtime = 0;
+        v._stuntEligible = !!surf.onFlyover;
         if (surf.onRamp && fwd > 7) {
             v.vy = Math.max(0, (v.y - prevY) / Math.max(0.008, dt)) * 0.9;
         }
     }
-    ui.stuntPill.classList.toggle('visible', !v.grounded && v.airtime > 0.22);
+    if (ui.stuntPill) ui.stuntPill.classList.toggle('visible', !v.grounded && v.airtime > 0.22 && !!v._stuntEligible);
 
     pushOutOfBuildings(v, sp.radius, true);
     stepVehicleImpactMotion(v, dt, true);

@@ -188,7 +188,7 @@ export function sampleFlyoverSurface(x, z, curY) {
             h = lerp(BRIDGE_DECK_Y, 1.55, (x - 465) / 35);
             onRamp = true; slope = (1.55 - BRIDGE_DECK_Y) / 35;
         }
-        if (curY >= h - 2.2) return { h, onRamp, axis: 'x', slope, onBridge: true };
+        if (curY >= h - (onRamp ? 1.4 : 0.9)) return { h, onRamp, axis: 'x', slope, onBridge: true };
     }
 
     for (const f of state.flyovers) {
@@ -203,10 +203,10 @@ export function sampleFlyoverSurface(x, z, curY) {
 
         if (lx >= rampStart && lx <= deckMin) {
             const h = ((lx - rampStart) / f.rampLen) * f.deckY;
-            if (curY >= h - 1.9) return { h, onRamp: true, axis: f.axis, slope: f.deckY / f.rampLen };
+            if (curY >= h - 1.2) return { h, onRamp: true, onFlyover: true, axis: f.axis, slope: f.deckY / f.rampLen };
         }
-        if (lx > deckMin && lx <= deckMax && curY >= f.deckY - 1.9) {
-            return { h: f.deckY, onRamp: false, axis: f.axis, slope: 0 };
+        if (lx > deckMin && lx <= deckMax && curY >= f.deckY - 0.9) {
+            return { h: f.deckY, onRamp: false, onFlyover: true, axis: f.axis, slope: 0 };
         }
     }
     return { h: getRiverTerrainHeight(x, z), onRamp: false, axis: null, slope: 0 };
