@@ -10,7 +10,7 @@ import {
 import { setTipperCrashHandler, setShopImpactHandler } from './systems/Collision.js';
 import { spillSandCargo, triggerHydraulicSandDump, restartSandMission, tryStartSandMining } from './missions/SandMining.js';
 import { tryOfficeBribe } from './missions/BribeOffices.js';
-import { startKabzaMission, tryStartKabza } from './missions/KabzaMission.js';
+import { startKabzaMission, tryStartKabza, resetKabzaPlots } from './missions/KabzaMission.js';
 import { startPaperLeakMission, tryStartOrDeliverPaperLeak } from './missions/PaperLeakMission.js';
 import { tryEatChaiSamosa } from './world/ChaiStalls.js';
 import { tryCollectHafta, loadHaftaProgress, resetHaftaProgress } from './missions/HaftaVasuli.js';
@@ -65,6 +65,7 @@ export function startNewCampaign() {
     state.bribeOfficeFees = { neta: 25000, babu: 12000 };
     if (state.destroyedShopIds) state.destroyedShopIds.clear();
     resetHaftaProgress();
+    resetKabzaPlots();
     state.kabza = null;
     if (ui.kabzaHud) ui.kabzaHud.classList.remove('visible');
     if (ui.kabzaResultModal) ui.kabzaResultModal.classList.remove('visible');
@@ -513,8 +514,9 @@ function handleViewportResize() {
     const h = Math.max(1, window.innerHeight);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
+    const isMobileTouch = !!(window.matchMedia && window.matchMedia('(hover: none) and (pointer: coarse)').matches);
     renderer.setSize(w, h);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobileTouch ? 1.0 : 1.25));
 }
 window.addEventListener('resize', handleViewportResize);
 window.addEventListener('orientationchange', () => {

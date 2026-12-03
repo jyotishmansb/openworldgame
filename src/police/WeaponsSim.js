@@ -198,15 +198,27 @@ export function updateBullets(dt) {
         } else {
             if (state.kabza) {
                 const kp = state.kabza.plot;
-                for (const sec of kp.wallSections) {
-                    if (sec.builtStage > 0 && !sec.destroyed) {
-                        const halfW = sec.axis === 'x' ? sec.len * 0.5 : 0.7;
-                        const halfD = sec.axis === 'z' ? sec.len * 0.5 : 0.7;
-                        if (Math.abs(b.x - sec.wx) < halfW && Math.abs(b.z - sec.wz) < halfD) {
-                            damageKabzaWallSection(sec, 5, b.x, b.z);
+                if (state.kabza.coverProps) {
+                    for (const cp of state.kabza.coverProps) {
+                        if (Math.abs(b.x - cp.x) < cp.hw && Math.abs(b.z - cp.z) < cp.hd) {
+                            spawnBurst(b.x, b.y, b.z, '#cbd5e1', 4, 5, 0.16);
                             sfx.bulletRicochet();
                             hit = true;
                             break;
+                        }
+                    }
+                }
+                if (!hit) {
+                    for (const sec of kp.wallSections) {
+                        if (sec.builtStage > 0 && !sec.destroyed) {
+                            const halfW = sec.axis === 'x' ? sec.len * 0.5 : 0.7;
+                            const halfD = sec.axis === 'z' ? sec.len * 0.5 : 0.7;
+                            if (Math.abs(b.x - sec.wx) < halfW && Math.abs(b.z - sec.wz) < halfD) {
+                                damageKabzaWallSection(sec, 5, b.x, b.z);
+                                sfx.bulletRicochet();
+                                hit = true;
+                                break;
+                            }
                         }
                     }
                 }

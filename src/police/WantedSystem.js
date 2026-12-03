@@ -68,7 +68,7 @@ export function withdrawAllPolice(duration = 12) {
 }
 
 export function addHeat(amount) {
-    if (amount > 0 && (isSandRunActive() || isPaperLeakActive())) return;
+    if (amount > 0 && (isSandRunActive() || isPaperLeakActive() || !!state.kabza)) return;
     if (amount > 0) {
         state.pendingPoliceClear = false;
         // Progressive heat scaling so wanted stars do not escalate too easily

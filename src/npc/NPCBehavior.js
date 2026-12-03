@@ -425,14 +425,19 @@ export function updateNpcs(dt, px, py, pz) {
 
         const dToPlayer = dist2D(px, pz, n.x, n.z);
 
-        if (dToPlayer >= 105 && !n.missionGoon && !n.isPaperRally && !n.isAzadiProtester && !n.isElectionSupporter) {
+        if (dToPlayer >= 105 && !n.missionGoon && !n.isKabzaEnemy && !n.isSandMafia && !n.isPaperRally && !n.isAzadiProtester && !n.isElectionSupporter) {
+            const visibleFar = dToPlayer < 135;
+            if (n.rig.root.visible !== visibleFar) n.rig.root.visible = visibleFar;
             const driftSpd = n.state === 'FLEE' ? 4.8 : 2.0;
             n.x = clamp(n.x + Math.sin(n.yaw) * driftSpd * dt, -WORLD_HALF + 7, WORLD_HALF - 7);
             n.z = clamp(n.z + Math.cos(n.yaw) * driftSpd * dt, -WORLD_HALF + 7, WORLD_HALF - 7);
-            n.rig.root.position.set(n.x, n.y, n.z);
-            n.rig.root.rotation.y = n.yaw;
+            if (visibleFar) {
+                n.rig.root.position.set(n.x, n.y, n.z);
+                n.rig.root.rotation.y = n.yaw;
+            }
             continue;
         }
+        if (!n.rig.root.visible) n.rig.root.visible = true;
 
         const isMidTier = dToPlayer >= 45 && !n.missionGoon;
         const chaseSpd = n.role === 'cop' ? 8.5 : (n.role === 'goon' ? 7.6 : 4.6);

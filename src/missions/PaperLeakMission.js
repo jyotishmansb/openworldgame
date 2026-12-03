@@ -757,7 +757,7 @@ export function finishPaperLeakMission(outcome, msg, cashReward) {
             ? `${msg} Reward: +₹${cashReward.toLocaleString()}!`
             : msg;
         state.lastFailedMission = isSuccess ? null : 'PAPER_LEAK';
-        ui.kabzaRetryBtn.style.display = isSuccess ? 'none' : 'inline-block';
+        if (ui.kabzaRetryBtn) ui.kabzaRetryBtn.style.display = 'none';
         ui.kabzaResultModal.classList.add('visible');
     }
 }

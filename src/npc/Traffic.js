@@ -280,6 +280,11 @@ export function updateTrafficAndPoliceVehicles(dt, px, py, pz) {
             v.grounded = true;
         }
 
+        const dCam = dist2D(px, pz, v.x, v.z);
+        const visFar = dCam < 155 || !!v.isKabzaVehicle || !!v.isSandRival || !!v.isPolicePatrol || v.missionTag === 'THEFT_TARGET';
+        if (v.root.visible !== visFar) v.root.visible = visFar;
+        if (!visFar) continue;
+
         v.root.position.set(v.x, v.y, v.z);
         v.root.rotation.y = v.yaw;
         const vibY = v.vibTimer > 0 ? Math.sin(state.time * 70) * (v.vibAmp || 0) : 0;

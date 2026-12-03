@@ -97,10 +97,6 @@ export function buildMetropolis() {
                 buildLakesideGhat(city, cx, cz);
                 continue;
             }
-            if (Math.abs(cx - (-112)) < 32 && Math.abs(cz - 112) < 32) {
-                buildPetrolPump(city, cx, cz, 'BHARAT PETROL DEPOT');
-                continue;
-            }
             if (Math.abs(cx - 224) < 32 && Math.abs(cz - 112) < 32) {
                 buildPetrolPump(city, cx, cz, 'INDIAN HIGHWAY OIL');
                 continue;
@@ -273,7 +269,6 @@ export function buildMetropolis() {
     addLandmarkPad(OLD_BAZAAR_POS, '🛍️ CHANDNI CHOWK', '#f97316', 'bazaar', '🛍️');
     addLandmarkPad(CONTAINER_YARD_POS, '📦 CONTAINER YARD', '#8b5cf6', 'yard', '📦');
     addLandmarkPad(LAKESIDE_GHAT_POS, '🛕 SHIV LAKESIDE GHAT', '#06b6d4', 'ghat', '🛕');
-    addLandmarkPad(PETROL_PUMP_POS, '⛽ BHARAT PETROL PUMP', '#e11d48', 'fuel', '⛽');
     addLandmarkPad(PETROL_PUMP2_POS, '⛽ INDIAN OIL DEPOT', '#ea580c', 'fuel', '⛽');
 
     [

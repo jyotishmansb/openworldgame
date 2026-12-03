@@ -14,7 +14,7 @@ import { canStartMission } from '../police/WantedSystem.js';
 import { engine, state } from '../core/State.js';
 
 const KABZA_SAVE_KEY = 'dalal_raj_kabza_unlocked_v1';
-const WAVE_THRESHOLDS = [5, 25, 50, 75, 90];
+const WAVE_THRESHOLDS = [8, 42, 78];
 
 function loadUnlockedPlots() {
     try {
@@ -39,7 +39,6 @@ function saveUnlockedPlot(plotId) {
 export function buildKabzaPlots(city) {
     const { mats } = engine;
     state.kabzaPlots = [];
-    const unlockedSet = loadUnlockedPlots();
 
     const plotCoords = [
         { id: 0, name: 'East Avenue Vacant Plot', x: 84, z: 28 },
@@ -223,7 +222,7 @@ export function buildKabzaPlots(city) {
 
         city.add(grp);
 
-        const isUnlocked = unlockedSet.has(pc.id);
+        const isUnlocked = false;
         const plot = {
             ...pc,
             y: py,
@@ -324,7 +323,8 @@ export function setKabzaPlotStageVisuals(plot, progPct) {
     }
 
     plot.ring.visible = !plot.unlocked && progPct < 5;
-    if (plot.sign) plot.sign.visible = progPct < 90 && !plot.unlocked;
+    const isMissionActiveOnPlot = !!(state.kabza && state.kabza.plot === plot);
+    if (plot.sign) plot.sign.visible = !isMissionActiveOnPlot && progPct < 90 && !plot.unlocked;
 }
 
 function resetPlotWalls(plot) {
@@ -336,6 +336,20 @@ function resetPlotWalls(plot) {
         updateSectionVisuals(sec);
     }
     setKabzaPlotStageVisuals(plot, 0);
+}
+
+export function resetKabzaPlots() {
+    if (!state.kabzaPlots) return;
+    for (const plot of state.kabzaPlots) {
+        plot.unlocked = false;
+        resetPlotWalls(plot);
+    }
+    if (state.buildings) {
+        for (let i = state.buildings.length - 1; i >= 0; i--) {
+            if (state.buildings[i].isKabzaBuilding) state.buildings.splice(i, 1);
+        }
+        buildBuildingSpatialGrid();
+    }
 }
 
 export function damageKabzaWallSection(sec, dmg, hitX, hitZ) {
@@ -431,16 +445,101 @@ function createRajuMistri(plot) {
     };
 }
 
+function spawnMistriCoverStructures(plot) {
+    const { scene, mats } = engine;
+    const brickMat = new THREE.MeshLambertMaterial({ color: '#b91c1c' });
+    const defs = [
+        { lx: -4.2, lz: -5.2, w: 2.8, h: 1.35, d: 1.0, mat: brickMat, trim: mats.hazard },
+        { lx: 4.4, lz: -5.0, w: 2.6, h: 1.3, d: 1.0, mat: mats.concrete, trim: mats.wood },
+        { lx: -4.6, lz: 4.8, w: 2.8, h: 1.4, d: 0.85, mat: mats.darkConc, trim: mats.hazard },
+        { lx: 4.6, lz: 4.8, w: 2.8, h: 1.4, d: 0.85, mat: mats.concrete, trim: mats.rebar }
+    ];
+    const py = plot.y || 0;
+    const props = defs.map((df) => {
+        const grp = new THREE.Group();
+        const wx = plot.x + df.lx;
+        const wz = plot.z + df.lz;
+        grp.position.set(wx, py, wz);
+
+        const block = new THREE.Mesh(new THREE.BoxGeometry(df.w, df.h, df.d), df.mat);
+        block.position.y = df.h * 0.5;
+        const topTrim = new THREE.Mesh(new THREE.BoxGeometry(df.w + 0.12, 0.16, df.d + 0.12), df.trim);
+        topTrim.position.y = df.h + 0.08;
+        grp.add(block, topTrim);
+        scene.add(grp);
+
+        return {
+            grp,
+            x: wx,
+            y: py,
+            z: wz,
+            hw: df.w * 0.5 + 0.2,
+            hd: df.d * 0.5 + 0.2
+        };
+    });
+
+    // Concrete mixer machine (acts as solid bullet cover + spins while Raju builds)
+    const mx = plot.x;
+    const mz = plot.z + 1.6;
+    const mixerGrp = new THREE.Group();
+    mixerGrp.position.set(mx, py, mz);
+
+    const chassis = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.24, 1.4), mats.pole);
+    chassis.position.y = 0.42;
+    const motorBox = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.72, 0.85), mats.darkConc);
+    motorBox.position.set(-0.75, 0.88, 0);
+    const wheelGeo = new THREE.CylinderGeometry(0.38, 0.38, 0.22, 10);
+    wheelGeo.rotateX(Math.PI / 2);
+    [[-0.75, -0.78], [0.75, -0.78], [-0.75, 0.78], [0.75, 0.78]].forEach(([wx, wz]) => {
+        const w = new THREE.Mesh(wheelGeo, mats.tire);
+        w.position.set(wx, 0.38, wz);
+        mixerGrp.add(w);
+    });
+
+    const drumPivot = new THREE.Group();
+    drumPivot.position.set(0.35, 1.18, 0);
+    drumPivot.rotation.z = -0.45;
+    const drumBody = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.68, 1.05, 12), mats.cone);
+    const drumMouth = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.62, 0.42, 12), mats.hazard);
+    drumMouth.position.y = 0.72;
+    const mortarInside = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 0.08, 10), mats.concrete);
+    mortarInside.position.y = 0.82;
+    drumPivot.add(drumBody, drumMouth, mortarInside);
+
+    const handWheel = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.04, 6, 12), mats.hazard);
+    handWheel.position.set(-0.15, 1.15, 0.78);
+    mixerGrp.add(chassis, motorBox, drumPivot, handWheel);
+    scene.add(mixerGrp);
+
+    props.push({
+        grp: mixerGrp,
+        drum: drumPivot,
+        x: mx,
+        y: py,
+        z: mz,
+        hw: 1.35,
+        hd: 1.05
+    });
+
+    return props;
+}
+
 export function startKabzaMission(plot) {
     if (!plot || plot.unlocked || state.kabza) return;
     if (!canStartMission(true)) return;
+    if (state._kabzaFailMoveTimer) {
+        clearTimeout(state._kabzaFailMoveTimer);
+        state._kabzaFailMoveTimer = null;
+    }
     state.lastKabzaPlot = plot;
     resetPlotWalls(plot);
 
     const raju = createRajuMistri(plot);
+    const coverProps = spawnMistriCoverStructures(plot);
     state.kabza = {
         plot,
         raju,
+        coverProps,
         progress: 0,
         wave: 0,
         waveActive: false,
@@ -449,6 +548,8 @@ export function startKabzaMission(plot) {
         enemiesKilled: 0,
         waveBannerCd: 0
     };
+    if (plot.sign) plot.sign.visible = false;
+    if (ui.kabzaPromptPill) ui.kabzaPromptPill.classList.remove('visible');
 
     sfx.tenderWin();
     rajuSay(state.kabza, 'Bhai, zameen toh kabza kar lenge, bas mujhe zinda rehne dena!', true);
@@ -505,35 +606,28 @@ function spawnKabzaWave(k, waveNum) {
     const baseAng = rand(0, Math.PI * 2);
 
     if (waveNum === 1) {
-        // Wave 1 (0-25%): 2-3 local goons, 1 on bike + 2 on foot, melee
+        // Wave 1 (0-42%): 3 local goons, 1 on bike + 2 on foot, melee
         const pBike = getSafeSpawnPoint(k.plot, baseAng, 36, 44);
         spawnKabzaRideVehicle(k, 'bike', pBike.x, pBike.z, 1, false);
         for (let i = 0; i < 2; i++) {
             const pt = getSafeSpawnPoint(k.plot, baseAng + (i + 1) * 1.8, 28, 36);
-            spawnKabzaAttacker(k, pt.x, pt.z, { role: i === 0 ? 'player' : 'raju', hasGun: false, hp: 70 });
+            spawnKabzaAttacker(k, pt.x, pt.z, { role: i === 0 ? 'player' : 'raju', hasGun: false, hp: 75 });
         }
-        showToast('⚠️ WAVE 1/5: Local goons arriving on bike & foot!', '#f87171');
+        showToast('⚠️ WAVE 1/3: Local goons arriving on bike & foot!', '#f87171');
     } else if (waveNum === 2) {
-        // Wave 2 (25-50%): 4-5 rival gang (SUV + bike + foot), armed guns & flanking
+        // Wave 2 (42-78%): Armed rival gang (SUV + bike + 2 on foot with saboteur)
         const pSuv = getSafeSpawnPoint(k.plot, baseAng, 38, 46);
         spawnKabzaRideVehicle(k, 'suv', pSuv.x, pSuv.z, 2, true);
         const pBike = getSafeSpawnPoint(k.plot, baseAng + 2.2, 36, 44);
         spawnKabzaRideVehicle(k, 'bike', pBike.x, pBike.z, 1, true);
-        const pFoot = getSafeSpawnPoint(k.plot, baseAng + 4.1, 30, 38);
-        spawnKabzaAttacker(k, pFoot.x, pFoot.z, { role: 'raju', hasGun: true, hp: 90 });
-        rajuSay(k, 'Goli baad mein chalana, pehle deewar khadi hone do!', true);
-        showToast('🔫 WAVE 2/5: Armed rival gang in SUV & bike flanking the plot!', '#f87171');
-    } else if (waveNum === 3) {
-        // Wave 3 (50-75%): 5 heavy armed attackers + wall saboteurs
-        for (let i = 0; i < 5; i++) {
-            const pt = getSafeSpawnPoint(k.plot, baseAng + i * (Math.PI * 2 / 5), 32, 42);
-            const role = i < 2 ? 'saboteur' : (i === 2 ? 'raju' : 'player');
-            spawnKabzaAttacker(k, pt.x, pt.z, { role, hasGun: true, hp: 110, approachAngle: i * 1.25 });
+        for (let i = 0; i < 2; i++) {
+            const pt = getSafeSpawnPoint(k.plot, baseAng + 3.6 + i * 1.1, 30, 38);
+            spawnKabzaAttacker(k, pt.x, pt.z, { role: i === 0 ? 'saboteur' : 'raju', hasGun: true, hp: 100 });
         }
-        rajuSay(k, 'Saala, eent lagane bhi nahi de rahe! Deewar todne aa rahe hain!', true);
-        showToast('🔥 WAVE 3/5: Heavy armed gang targeting the boundary wall!', '#f87171');
-    } else if (waveNum === 4) {
-        // Wave 4 (75-90%): Bulldozer + 3 armed escorts
+        rajuSay(k, 'Goli baad mein chalana, pehle deewar khadi hone do!', true);
+        showToast('🔫 WAVE 2/3: Armed rival gang in SUV & bike attacking the wall!', '#f87171');
+    } else if (waveNum === 3) {
+        // Wave 3 (78-100%): Final Bulldozer & Heavy Assault (JCB + 4 armed attackers)
         const pDozer = getSafeSpawnPoint(k.plot, baseAng, 40, 48);
         const dYaw = Math.atan2(k.plot.x - pDozer.x, k.plot.z - pDozer.z);
         const jcb = spawnVehicle('jcb', pDozer.x, pDozer.z, dYaw, false);
@@ -547,21 +641,13 @@ function spawnKabzaWave(k, waveNum) {
             jcb.kabzaPlot = k.plot;
             k.bulldozer = jcb;
         }
-        for (let i = 0; i < 3; i++) {
-            const pt = getSafeSpawnPoint(k.plot, baseAng + (i - 1) * 0.7, 34, 42);
-            spawnKabzaAttacker(k, pt.x, pt.z, { role: i === 0 ? 'raju' : 'player', hasGun: true, hp: 115 });
+        for (let i = 0; i < 4; i++) {
+            const pt = getSafeSpawnPoint(k.plot, baseAng + (i - 1.5) * 0.85, 32, 42);
+            const role = i === 0 ? 'saboteur' : (i === 1 ? 'raju' : 'player');
+            spawnKabzaAttacker(k, pt.x, pt.z, { role, hasGun: true, hp: 120, approachAngle: i * 1.1 });
         }
-        rajuSay(k, 'Bhai, bulldozer aa raha hai! Is baar toh gaya kaam se!', true);
-        showToast('🚜 WAVE 4/5: BULLDOZER & ARMED ESCORTS! Stop the JCB before it flattens the wall!', '#ef4444');
-    } else if (waveNum === 5) {
-        // Wave 5 (90-100%): Final intense assault from all directions (6 attackers)
-        for (let i = 0; i < 6; i++) {
-            const pt = getSafeSpawnPoint(k.plot, baseAng + i * (Math.PI * 2 / 6), 30, 42);
-            const role = i < 2 ? 'saboteur' : (i < 4 ? 'raju' : 'player');
-            spawnKabzaAttacker(k, pt.x, pt.z, { role, hasGun: true, hp: 125, approachAngle: i * 1.05 });
-        }
-        rajuSay(k, 'Aakhri hamla hai bhai! Sabko thok do, gate lagana hai!', true);
-        showToast('💀 WAVE 5/5: FINAL ASSAULT! Eliminate all attackers so Raju can finish the gate!', '#ef4444');
+        rajuSay(k, 'Bhai, bulldozer aa raha hai! Aakhri hamla hai, sabko thok do!', true);
+        showToast('🚜 WAVE 3/3: FINAL ASSAULT — Bulldozer & Armed Escorts incoming!', '#ef4444');
     }
 }
 
@@ -611,7 +697,12 @@ export function finishKabzaMission(success, reason) {
         }
     }
 
-    // Clean up Raju Mistri
+    // Clean up Raju Mistri & construction cover structures
+    if (k.coverProps) {
+        for (const cp of k.coverProps) {
+            if (cp.grp) scene.remove(cp.grp);
+        }
+    }
     if (k.raju && k.raju.rig && k.raju.rig.root) {
         if (success) {
             // Brief celebration popup at site before removing mission worker
@@ -622,12 +713,11 @@ export function finishKabzaMission(success, reason) {
 
     if (success) {
         k.plot.unlocked = true;
-        saveUnlockedPlot(k.plot.id);
         setKabzaPlotStageVisuals(k.plot, 100);
-        state.buildings.push({ x: k.plot.x, z: k.plot.z, hw: 11.6, hd: 11.6 });
+        state.buildings.push({ x: k.plot.x, z: k.plot.z, hw: 11.6, hd: 11.6, isKabzaBuilding: true });
         buildBuildingSpatialGrid();
 
-        const reward = 50000;
+        const reward = 10000;
         state.cash += reward;
         state.stats.cashCollected += reward;
         state.influence = clamp(state.influence + 22, 0, 100);
@@ -650,9 +740,41 @@ export function finishKabzaMission(success, reason) {
             ui.kabzaResultTitle.textContent = '💥 KABZA FAILED!';
             ui.kabzaResultTitle.style.color = '#ef4444';
             ui.kabzaResultDesc.textContent = reason || 'Bhai, zameen haath se nikal gayi! Try again and protect Raju!';
-            ui.kabzaRetryBtn.style.display = 'inline-block';
+            if (ui.kabzaRetryBtn) ui.kabzaRetryBtn.style.display = 'none';
             ui.kabzaResultModal.classList.add('visible');
         }
+        const failedPlotX = k.plot.x;
+        const failedPlotZ = k.plot.z;
+        if (state._kabzaFailMoveTimer) clearTimeout(state._kabzaFailMoveTimer);
+        state._kabzaFailMoveTimer = setTimeout(() => {
+            state._kabzaFailMoveTimer = null;
+            if (!state.player || state.mode !== 'PLAYING' || state.kabza) return;
+            const p = state.player;
+            const respawnSpots = [
+                { x: 0, z: 20 },
+                { x: 112, z: 0 },
+                { x: -112, z: 0 },
+                { x: 0, z: -112 }
+            ];
+            const spot = respawnSpots.find(s => dist2D(s.x, s.z, failedPlotX, failedPlotZ) > 65) || { x: 0, z: 20 };
+            p.x = spot.x;
+            p.y = 0;
+            p.z = spot.z;
+            p.vx = 0;
+            p.vy = 0;
+            p.vz = 0;
+            if (p.vehicle) {
+                p.vehicle.x = spot.x;
+                p.vehicle.y = 0;
+                p.vehicle.z = spot.z;
+                p.vehicle.vx = 0;
+                p.vehicle.vy = 0;
+                p.vehicle.vz = 0;
+                if (p.vehicle.root) p.vehicle.root.position.set(spot.x, 0, spot.z);
+            } else if (p.rig && p.rig.root) {
+                p.rig.root.position.set(spot.x, 0, spot.z);
+            }
+        }, 2200);
     }
 }
 
@@ -697,6 +819,19 @@ function pickRajuCoverSpot(k) {
         if (score > bestScore) {
             bestScore = score;
             bestSpot = { x: cx, z: cz };
+        }
+    }
+    if (bestScore === -Infinity && k.coverProps && k.coverProps.length) {
+        // Hide on the safe side of Mistri's construction cover structures opposite the threat
+        for (const cp of k.coverProps) {
+            const angAway = Math.atan2(cp.x - threatX, cp.z - threatZ);
+            const cx = cp.x + Math.sin(angAway) * 1.35;
+            const cz = cp.z + Math.cos(angAway) * 1.35;
+            const score = dist2D(cx, cz, threatX, threatZ);
+            if (score > bestScore) {
+                bestScore = score;
+                bestSpot = { x: cx, z: cz };
+            }
         }
     }
     if (bestScore === -Infinity) {
@@ -846,12 +981,17 @@ export function updateKabzaMission(dt) {
     const bulldozerAlive = !!(k.bulldozer && k.bulldozer.hp > 0);
     const underThreat = k.waveActive && (enemiesLeft > 0 || bulldozerAlive);
 
+    if (bulldozerAlive && enemiesLeft === 1 && !k._announcedOnlyBulldozer) {
+        k._announcedOnlyBulldozer = true;
+        rajuSay(k, 'Destroy Bulldozer! Bhai, sirf yeh Bulldozer bacha hai — uda do isko!', true);
+    }
+
     // Clear active wave only when every attacker & bulldozer is eliminated
     if (k.waveActive && enemiesLeft === 0 && !bulldozerAlive) {
         k.waveActive = false;
         k.bulldozer = null;
-        if (k.wave < 5) {
-            showToast(`✅ Wave ${k.wave}/5 cleared! Raju Mistri is back to building!`, '#4ade80');
+        if (k.wave < 3) {
+            showToast(`✅ Wave ${k.wave}/3 cleared! Raju Mistri is back to building!`, '#4ade80');
             rajuSay(k, 'Shabash bhai! Ab jaldi se aage ki deewar banata hoon!');
         } else {
             showToast('✅ Final assault cleared! Raju Mistri is finishing the main gate!', '#4ade80');
@@ -860,16 +1000,33 @@ export function updateKabzaMission(dt) {
 
     // Construction progresses ONLY when safe (no active wave enemies)
     if (!underThreat) {
-        const nextGate = k.wave < 5 ? WAVE_THRESHOLDS[k.wave] : 100;
+        const nextGate = k.wave < 3 ? WAVE_THRESHOLDS[k.wave] : 100;
         const buildRate = k.progress < 30 ? 4.2 : 3.4;
         k.progress = Math.min(nextGate, k.progress + dt * buildRate);
 
-        if (k.wave < 5 && k.progress >= WAVE_THRESHOLDS[k.wave]) {
+        if (k.wave < 3 && k.progress >= WAVE_THRESHOLDS[k.wave]) {
             spawnKabzaWave(k, k.wave + 1);
         }
     }
 
     updateRajuMistri(k, dt, underThreat);
+    if (k.coverProps) {
+        for (const cp of k.coverProps) {
+            if (cp.drum && !underThreat) cp.drum.rotation.y += dt * 3.2;
+        }
+    }
+    if (!p.vehicle && k.coverProps) {
+        for (const cp of k.coverProps) {
+            const dx = p.x - cp.x;
+            const dz = p.z - cp.z;
+            const ex = cp.hw + 0.45;
+            const ez = cp.hd + 0.45;
+            if (Math.abs(dx) < ex && Math.abs(dz) < ez) {
+                if (ex - Math.abs(dx) < ez - Math.abs(dz)) p.x = cp.x + (dx >= 0 ? ex : -ex);
+                else p.z = cp.z + (dz >= 0 ? ez : -ez);
+            }
+        }
+    }
     setKabzaPlotStageVisuals(k.plot, k.progress);
 
     const wallIntegrity = getKabzaWallIntegrity(k.plot);
@@ -878,7 +1035,7 @@ export function updateKabzaMission(dt) {
     if (ui.kabzaHud) {
         ui.kabzaHud.classList.add('visible');
         if (ui.kabzaStageLbl) ui.kabzaStageLbl.textContent = 'MISSION: ZAMEEN PE KABZA';
-        if (ui.kabzaWaveLbl) ui.kabzaWaveLbl.textContent = `WAVE ${Math.max(1, k.wave)}/5`;
+        if (ui.kabzaWaveLbl) ui.kabzaWaveLbl.textContent = `WAVE ${Math.max(1, k.wave)}/3`;
         if (ui.kabzaTimerLbl) ui.kabzaTimerLbl.textContent = `${Math.round(k.progress)}%`;
         if (ui.kabzaProgFill) ui.kabzaProgFill.style.width = `${k.progress}%`;
         if (ui.kabzaWallLbl) ui.kabzaWallLbl.textContent = `${wallIntegrity}%`;
@@ -887,7 +1044,8 @@ export function updateKabzaMission(dt) {
         if (ui.kabzaRajuFill) ui.kabzaRajuFill.style.width = `${clamp((k.raju.hp / k.raju.maxHp) * 100, 0, 100)}%`;
         if (ui.kabzaEnemiesLbl) ui.kabzaEnemiesLbl.textContent = `ENEMIES: ${enemiesLeft}`;
         if (ui.kabzaObjLbl) {
-            if (bulldozerAlive) ui.kabzaObjLbl.textContent = 'OBJECTIVE: DESTROY BULLDOZER & ESCORTS';
+            if (bulldozerAlive && enemiesLeft === 1) ui.kabzaObjLbl.textContent = 'OBJECTIVE: DESTROY BULLDOZER';
+            else if (bulldozerAlive) ui.kabzaObjLbl.textContent = 'OBJECTIVE: DESTROY BULLDOZER & ESCORTS';
             else if (underThreat) ui.kabzaObjLbl.textContent = 'OBJECTIVE: ELIMINATE ALL ATTACKERS';
             else if (k.progress >= 90) ui.kabzaObjLbl.textContent = 'OBJECTIVE: PROTECT RAJU (FINISHING GATE)';
             else ui.kabzaObjLbl.textContent = 'OBJECTIVE: PROTECT RAJU WHILE HE BUILDS';
@@ -904,8 +1062,8 @@ export function updateKabzaMission(dt) {
         return;
     }
 
-    // Completion check (strictly requires all 5 waves cleared, 0 enemies, Raju alive, 100%)
-    if (k.wave === 5 && !k.waveActive && enemiesLeft === 0 && !bulldozerAlive && k.progress >= 100 && wallIntegrity > 0) {
+    // Completion check (strictly requires all 3 waves cleared, 0 enemies, Raju alive, 100%)
+    if (k.wave === 3 && !k.waveActive && enemiesLeft === 0 && !bulldozerAlive && k.progress >= 100 && wallIntegrity > 0) {
         finishKabzaMission(true);
     }
 }

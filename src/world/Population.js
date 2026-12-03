@@ -21,9 +21,9 @@ function spawnAzadiProtestRally(cx, cz) {
     g.add(aura);
     scene.add(g);
 
-    for (let i = 0; i < 10; i++) {
-        const ang = (i / 10) * Math.PI * 2;
-        const rad = rand(2.2, 6.2);
+    for (let i = 0; i < 6; i++) {
+        const ang = (i / 6) * Math.PI * 2;
+        const rad = rand(2.2, 6.0);
         const nx = cx + Math.cos(ang) * rad;
         const nz = cz + Math.sin(ang) * rad;
         const n = spawnNpc('ped', nx, nz);
@@ -54,13 +54,13 @@ function spawnElectionRally(cx, cz, candidate = 'CHAIWALA', color = '#15803d') {
     );
     aura.rotation.x = -Math.PI / 2; aura.position.y = 0.12;
     const podium = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.85, 1.8), new THREE.MeshStandardMaterial({ color, roughness: 0.65 }));
-    podium.position.set(0, 0.42, 0); podium.castShadow = true;
+    podium.position.set(0, 0.42, 0);
     g.add(aura, podium);
     scene.add(g);
 
-    for (let i = 0; i < 10; i++) {
-        const ang = (i / 10) * Math.PI * 2;
-        const rad = rand(2.5, 6.4);
+    for (let i = 0; i < 6; i++) {
+        const ang = (i / 6) * Math.PI * 2;
+        const rad = rand(2.5, 6.2);
         const nx = cx + Math.cos(ang) * rad;
         const nz = cz + Math.sin(ang) * rad;
         const n = spawnNpc('ped', nx, nz);
@@ -107,7 +107,7 @@ export function spawnInitialTrafficAndCrowd() {
     spawnOfficeDecorations();
 
     const trafficKinds = ['car', 'taxi', 'ambassador', 'sport', 'auto', 'scooter', 'bike', 'cycle', 'truck', 'bus', 'suv'];
-    for (let i = 0; i < 24; i++) {
+    for (let i = 0; i < 16; i++) {
         const kind = trafficKinds[i % trafficKinds.length];
         const horiz = Math.random() > 0.5;
         const road = pick(ROADS);
@@ -121,7 +121,7 @@ export function spawnInitialTrafficAndCrowd() {
         spawnVehicle(kind, x, z, yaw, true);
     }
 
-    for (let i = 0; i < 26; i++) {
+    for (let i = 0; i < 16; i++) {
         const road = pick(ROADS);
         const horiz = Math.random() > 0.5;
         const side = Math.random() > 0.5 ? 1 : -1;

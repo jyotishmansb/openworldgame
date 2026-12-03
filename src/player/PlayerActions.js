@@ -46,7 +46,20 @@ export function tryStreetPoliceBribe() {
     state.cash -= fee;
     state.stats.bribesPaid++;
     sfx.bribeSuccess();
-    spawnBurst(px, 1.5, pz, '#4ade80', 14, 9, 0.55);
+    spawnBurst(px, 1.5, pz, '#4ade80', 10, 6, 0.5);
+    const py = p.vehicle ? p.vehicle.y : p.y;
+    for (let ci = 0; ci < 5; ci++) {
+        const angC = (ci / 5) * Math.PI * 2 + rand(-0.3, 0.3);
+        const m = acquireCashNoteMesh();
+        m.position.set(px + Math.sin(angC) * 0.9, py + 1.6, pz + Math.cos(angC) * 0.9);
+        state.cashNotes.push({
+            mesh: m,
+            vx: Math.sin(angC) * rand(2.2, 4.2),
+            vy: rand(2.5, 4.2),
+            vz: Math.cos(angC) * rand(2.2, 4.2),
+            life: 1.8
+        });
+    }
 
     if (state.stars === 1) {
         nearestCop.state = 'DEPARTING';
@@ -137,22 +150,22 @@ export function triggerBribe() {
     }
 
     const originX = p.vehicle ? p.vehicle.x : p.x;
-    const originY = (p.vehicle ? p.vehicle.y : p.y) + 1.8;
+    const originY = (p.vehicle ? p.vehicle.y : p.y) + 1.6;
     const originZ = p.vehicle ? p.vehicle.z : p.z;
     const yaw = p.vehicle ? p.vehicle.yaw : p.yaw;
-    const baseVx = p.vehicle ? p.vehicle.vx * 0.35 : p.vx * 0.35;
-    const baseVz = p.vehicle ? p.vehicle.vz * 0.35 : p.vz * 0.35;
+    const baseVx = p.vehicle ? p.vehicle.vx * 0.25 : p.vx * 0.25;
+    const baseVz = p.vehicle ? p.vehicle.vz * 0.25 : p.vz * 0.25;
 
-    [-0.28, 0, 0.28].forEach((off) => {
+    [-0.45, -0.15, 0.15, 0.45].forEach((off) => {
         const a = yaw + off;
         const m = acquireCashNoteMesh();
-        m.position.set(originX + Math.sin(a) * 1.8, originY, originZ + Math.cos(a) * 1.8);
+        m.position.set(originX + Math.sin(a) * 1.1, originY, originZ + Math.cos(a) * 1.1);
         state.cashNotes.push({
             mesh: m,
-            vx: Math.sin(a) * 28 + baseVx,
-            vy: 6.5,
-            vz: Math.cos(a) * 28 + baseVz,
-            life: 1.0
+            vx: Math.sin(a) * rand(3.5, 6.0) + baseVx,
+            vy: rand(2.8, 4.2),
+            vz: Math.cos(a) * rand(3.5, 6.0) + baseVz,
+            life: 1.8
         });
     });
 

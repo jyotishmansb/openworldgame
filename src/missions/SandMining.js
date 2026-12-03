@@ -88,7 +88,7 @@ function failSandMission(v, reason) {
         ui.kabzaResultDesc.textContent = `${reason} (Minimum required: ${MIN_SAND_DELIVERY}%)`;
         state.lastFailedMission = 'SAND_THEFT';
         state.lastSandTipper = v || null;
-        ui.kabzaRetryBtn.style.display = 'inline-block';
+        if (ui.kabzaRetryBtn) ui.kabzaRetryBtn.style.display = 'none';
         ui.kabzaResultModal.classList.add('visible');
     }
 }

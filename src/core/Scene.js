@@ -5,20 +5,21 @@ import { webglCanvas } from '../ui/DOM.js';
 import { makeGroundTexture, makeHazardTexture, makeTruckBackTexture } from '../utils/Textures.js';
 
 export function initThree() {
-    const renderer = new THREE.WebGLRenderer({ canvas: webglCanvas, antialias: true, powerPreference: 'high-performance' });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.25));
+    const isMobileTouch = !!(window.matchMedia && window.matchMedia('(hover: none) and (pointer: coarse)').matches);
+    const renderer = new THREE.WebGLRenderer({ canvas: webglCanvas, antialias: !isMobileTouch, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobileTouch ? 1.0 : 1.25));
     renderer.setSize(window.innerWidth, window.innerHeight);
-    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.enabled = !isMobileTouch;
     renderer.shadowMap.type = THREE.PCFShadowMap;
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color('#bae6fd');
-    scene.fog = new THREE.FogExp2('#bae6fd', 0.0018);
+    scene.fog = new THREE.FogExp2('#bae6fd', 0.0020);
 
-    const camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerHeight, 0.4, 1650);
+    const camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerHeight, 0.4, 1080);
 
     // Gradient sky dome (warm horizon -> crisp mid-sky -> deep zenith)
-    const skyGeo = new THREE.SphereGeometry(1400, 20, 12);
+    const skyGeo = new THREE.SphereGeometry(940, 18, 10);
     const posAttr = skyGeo.attributes.position;
     const skyColors = new Float32Array(posAttr.count * 3);
     const cZenith = new THREE.Color('#0284c7');
@@ -30,14 +31,14 @@ export function initThree() {
         const vx = posAttr.getX(i);
         const vy = posAttr.getY(i);
         const vz = posAttr.getZ(i);
-        const h = Math.max(0, Math.min(1, vy / 1400));
+        const h = Math.max(0, Math.min(1, vy / 940));
         if (h < 0.22) {
             tmpCol.copy(cHorizon).lerp(cMid, h / 0.22);
         } else {
             tmpCol.copy(cMid).lerp(cZenith, (h - 0.22) / 0.78);
         }
         // Subtle warm sun glow on the horizon toward sunLight (65, 92, 52)
-        const sunDot = Math.max(0, (vx * 0.65 + vz * 0.52) / 1400);
+        const sunDot = Math.max(0, (vx * 0.65 + vz * 0.52) / 940);
         tmpCol.lerp(cWarm, Math.pow(sunDot, 3) * (1 - h) * 0.45);
         skyColors[i * 3] = tmpCol.r;
         skyColors[i * 3 + 1] = tmpCol.g;
@@ -52,43 +53,51 @@ export function initThree() {
 
     // Extended outer sea & coastal horizon ring so ground/sea never end as a flat rectangle
     const outerSea = new THREE.Mesh(
-        new THREE.PlaneGeometry(3400, 3400),
+        new THREE.PlaneGeometry(2400, 2400),
         new THREE.MeshLambertMaterial({ color: '#0e7490' })
     );
     outerSea.rotation.x = -Math.PI / 2;
     outerSea.position.y = -1.15;
     scene.add(outerSea);
 
-    // Distant low-poly mountain/coastal ridge silhouette around the horizon
+    // Instanced distant mountain/coastal ridge silhouette (1 draw call)
     const ridgeMat = new THREE.MeshLambertMaterial({ color: '#475569' });
-    const ridgeGeo = new THREE.ConeGeometry(130, 85, 5);
+    const ridgeGeo = new THREE.ConeGeometry(120, 80, 5);
+    const ridgeInst = new THREE.InstancedMesh(ridgeGeo, ridgeMat, 26);
+    const dummy = new THREE.Object3D();
     for (let ri = 0; ri < 26; ri++) {
         const ang = (ri / 26) * Math.PI * 2;
-        const distR = 1080 + (ri % 3) * 75;
-        const mtn = new THREE.Mesh(ridgeGeo, ridgeMat);
-        mtn.position.set(Math.cos(ang) * distR, 28 + (ri % 4) * 8, Math.sin(ang) * distR);
-        mtn.scale.set(1.2 + (ri % 3) * 0.35, 0.8 + (ri % 4) * 0.3, 1.0);
-        mtn.rotation.y = ang;
-        scene.add(mtn);
+        const distR = 780 + (ri % 3) * 60;
+        dummy.position.set(Math.cos(ang) * distR, 26 + (ri % 4) * 7, Math.sin(ang) * distR);
+        dummy.scale.set(1.2 + (ri % 3) * 0.35, 0.8 + (ri % 4) * 0.3, 1.0);
+        dummy.rotation.set(0, ang, 0);
+        dummy.updateMatrix();
+        ridgeInst.setMatrixAt(ri, dummy.matrix);
     }
+    ridgeInst.instanceMatrix.needsUpdate = true;
+    scene.add(ridgeInst);
 
-    // Lightweight high-altitude cloud puffs
-    const cloudMat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.76 });
-    const cloudGeo = new THREE.SphereGeometry(14, 7, 5);
+    // Instanced lightweight cloud puffs (1 draw call)
+    const cloudMat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.74 });
+    const cloudGeo = new THREE.SphereGeometry(14, 6, 4);
+    const cloudInst = new THREE.InstancedMesh(cloudGeo, cloudMat, 36);
+    let cIdx = 0;
     for (let ci = 0; ci < 12; ci++) {
         const ang = (ci / 12) * Math.PI * 2 + 0.2;
-        const rad = 260 + (ci % 3) * 190;
-        const cy = 108 + (ci % 4) * 12;
-        const cg = new THREE.Group();
-        cg.position.set(Math.cos(ang) * rad, cy, Math.sin(ang) * rad);
+        const rad = 240 + (ci % 3) * 165;
+        const cx = Math.cos(ang) * rad;
+        const cy = 108 + (ci % 4) * 10;
+        const cz = Math.sin(ang) * rad;
         for (let pi = 0; pi < 3; pi++) {
-            const puff = new THREE.Mesh(cloudGeo, cloudMat);
-            puff.position.set((pi - 1) * 16, (pi === 1 ? 4 : 0), (pi % 2) * 6);
-            puff.scale.set(1.4, 0.55, 1.0);
-            cg.add(puff);
+            dummy.position.set(cx + (pi - 1) * 16, cy + (pi === 1 ? 4 : 0), cz + (pi % 2) * 6);
+            dummy.scale.set(1.4, 0.55, 1.0);
+            dummy.rotation.set(0, 0, 0);
+            dummy.updateMatrix();
+            cloudInst.setMatrixAt(cIdx++, dummy.matrix);
         }
-        scene.add(cg);
     }
+    cloudInst.instanceMatrix.needsUpdate = true;
+    scene.add(cloudInst);
 
     const hemi = new THREE.HemisphereLight('#fff4de', '#475569', 0.98);
     scene.add(hemi);
@@ -115,7 +124,7 @@ export function initThree() {
         thinWheel: new THREE.TorusGeometry(0.45, 0.08, 6, 14),
         bikeWheel: new THREE.CylinderGeometry(0.42, 0.42, 0.22, 12),
         cone: new THREE.ConeGeometry(0.38, 0.95, 8),
-        note: new THREE.BoxGeometry(0.6, 0.14, 0.35),
+        note: new THREE.BoxGeometry(0.55, 0.015, 0.26),
         particle: new THREE.BoxGeometry(0.42, 0.42, 0.42),
         bullet: new THREE.CylinderGeometry(0.06, 0.06, 1.2, 5),
         bomb: new THREE.SphereGeometry(0.36, 10, 10),
