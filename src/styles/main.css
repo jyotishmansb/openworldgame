@@ -276,6 +276,14 @@ canvas#webglCanvas {
     cursor: pointer;
 }
 
+#helpBtn {
+    position: fixed;
+    right: max(14px, env(safe-area-inset-right));
+    bottom: max(14px, env(safe-area-inset-bottom));
+    z-index: 32;
+    pointer-events: auto;
+}
+
 .util-btn:hover {
     background: #fde68a;
 }
@@ -285,27 +293,57 @@ canvas#webglCanvas {
     box-shadow: 1px 1px 0 #0f172a;
 }
 
+.panel.gta-stats,
 .gta-stats {
-    width: 100%;
+    width: auto;
+    min-width: 190px;
+    background: transparent;
+    border: none;
+    box-shadow: none;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
 }
 
 .cash-stars {
     display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 8px;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 2px;
+    width: 100%;
 }
 
 .cash-val {
-    font-size: 1.32rem;
-    font-weight: 900;
-    color: #4ade80;
-    text-shadow: 2px 2px 0 #052e16;
+    font-size: 3.8rem;
+    font-weight: 700;
+    line-height: 1.1;
+    letter-spacing: -0.5px;
+    color: #39ff0d;
+    text-shadow:
+        -2px -2px 0 black,
+        2px -2px 0 black,
+        -2px 2px 0 black,
+        2px 2px 0 black;
 }
+
+
 
 .stars-wrap {
     display: flex;
-    gap: 3px;
+    gap: 5px;
+    margin-bottom: 2px;
+}
+
+.gta-stats .bar-block.hp-compact {
+    width: 68%;
+    min-width: 118px;
+    margin-top: 6px;
+}
+
+.gta-stats .bar-block.hp-compact .bar-track {
+    height: 6px;
+    border-radius: 999px;
 }
 
 .star {
@@ -482,11 +520,33 @@ canvas#webglCanvas {
     cursor: pointer;
 }
 
+#bottomControlHint {
+    position: fixed;
+    right: 14px;
+    bottom: 58px;
+    background: rgba(9, 13, 24, 0.72);
+    border: 1px solid rgba(248, 250, 252, 0.14);
+    border-radius: 8px;
+    padding: 4px 10px;
+    font-size: 10.5px;
+    font-weight: 600;
+    color: #cbd5e1;
+    letter-spacing: 0.2px;
+    pointer-events: none;
+    z-index: 23;
+    white-space: nowrap;
+}
+
+#bottomControlHint b {
+    color: #fde047;
+    font-weight: 800;
+}
+
 #kabzaHud {
     display: none;
     position: fixed;
     right: 16px;
-    bottom: 84px;
+    bottom: 88px;
     z-index: 24;
     background: rgba(9, 13, 24, 0.84);
     border: 1px solid rgba(250, 204, 21, 0.38);
@@ -504,8 +564,15 @@ canvas#webglCanvas {
 }
 
 @keyframes kabzaHudIn {
-    from { opacity: 0; transform: translateY(8px); }
-    to { opacity: 1; transform: translateY(0); }
+    from {
+        opacity: 0;
+        transform: translateY(8px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
 }
 
 .kabza-row {
@@ -944,8 +1011,8 @@ canvas#webglCanvas {
     width: 164px;
     height: 164px;
     border-radius: 50%;
-    border: 4px solid #0f172a;
-    box-shadow: 0 0 0 3px #facc15, 5px 5px 0 #0f172a;
+    border: none;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
     overflow: hidden;
     background: #0f172a;
     flex-shrink: 0;
@@ -956,7 +1023,7 @@ canvas#webglCanvas {
 
 #radarWrap:hover {
     transform: scale(1.04);
-    box-shadow: 0 0 0 3px #facc15, 0 6px 18px rgba(0, 0, 0, 0.55);
+    box-shadow: 0 8px 22px rgba(0, 0, 0, 0.55);
 }
 
 canvas#radarCanvas {
@@ -986,6 +1053,7 @@ canvas#radarCanvas {
     gap: 7px;
     pointer-events: auto;
     max-width: 680px;
+    margin-right: 46px;
 }
 
 .act-btn {
@@ -1038,25 +1106,26 @@ canvas#radarCanvas {
 }
 
 .act-btn.weapon-modern {
-    background: rgba(15, 23, 42, 0.84);
-    border: 1.5px solid rgba(250, 204, 21, 0.45);
-    border-radius: 16px;
-    box-shadow: 0 10px 26px rgba(2, 6, 23, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.08);
-    padding: 10px 16px;
+    background: transparent;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+    padding: 4px 6px;
     color: #f8fafc;
-    gap: 10px;
-    transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+    gap: 6px;
+    text-align: right;
+    text-shadow: 0 2px 8px rgba(0, 0, 0, 0.85);
+    transition: transform 0.14s ease, opacity 0.14s ease;
 }
 
 .act-btn.weapon-modern:hover {
-    border-color: rgba(250, 204, 21, 0.85);
     transform: translateY(-2px);
-    box-shadow: 0 12px 28px rgba(2, 6, 23, 0.65), 0 0 14px rgba(250, 204, 21, 0.18);
+    box-shadow: none;
 }
 
 .act-btn.weapon-modern:active {
     transform: scale(0.97);
-    box-shadow: 0 4px 14px rgba(2, 6, 23, 0.5);
+    box-shadow: none;
 }
 
 .act-btn.weapon-modern .act-k {
@@ -1539,8 +1608,8 @@ canvas#radarCanvas {
         right: calc(10px + env(safe-area-inset-right));
         width: 86px;
         height: 86px;
-        border-width: 2.5px;
-        box-shadow: 0 0 0 2px #facc15, 0 4px 14px rgba(0, 0, 0, 0.5);
+        border: none;
+        box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
         z-index: 25;
     }
 
@@ -1562,13 +1631,18 @@ canvas#radarCanvas {
     }
 
     .gta-stats {
-        padding: 5px 8px;
-        min-width: 145px;
-        gap: 4px;
+        padding: 6px 10px;
+        min-width: 132px;
+        gap: 2px;
     }
 
     .cash-val {
-        font-size: 13px;
+        font-size: 1.25rem;
+    }
+
+    .gta-stats .bar-block.hp-compact {
+        width: 78%;
+        min-width: 92px;
     }
 
     .star {
@@ -1646,8 +1720,9 @@ canvas#radarCanvas {
     /* Mobile action buttons + compact weapon button at bottom-right */
     .actions-bar {
         position: fixed;
-        right: calc(12px + env(safe-area-inset-right));
+        right: calc(54px + env(safe-area-inset-right));
         bottom: calc(12px + env(safe-area-inset-bottom));
+        margin-right: 0;
         flex-direction: column;
         align-items: flex-end;
         gap: 8px;
@@ -1727,6 +1802,68 @@ canvas#radarCanvas {
     }
 }
 
+#gtaCrosshair {
+    display: none;
+    position: fixed;
+    left: 50%;
+    top: 50%;
+    width: 18px;
+    height: 18px;
+    transform: translate(-50%, -50%);
+    border: 2px solid rgba(255, 255, 255, 0.85);
+    border-radius: 50%;
+    box-shadow: 0 0 6px rgba(0, 0, 0, 0.75);
+    pointer-events: none;
+    z-index: 22;
+}
+
+#gtaCrosshair span {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 4px;
+    height: 4px;
+    transform: translate(-50%, -50%);
+    border-radius: 50%;
+    background: #facc15;
+}
+
+#gtaCrosshair.visible {
+    display: block;
+}
+
+#pointerLockHint {
+    display: none;
+    position: fixed;
+    left: 50%;
+    bottom: 24px;
+    transform: translateX(-50%);
+    background: rgba(9, 13, 24, 0.86);
+    color: #f8fafc;
+    border: 1px solid rgba(250, 204, 21, 0.45);
+    border-radius: 999px;
+    padding: 6px 14px;
+    font-size: 11.5px;
+    font-weight: 700;
+    letter-spacing: 0.3px;
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
+    pointer-events: none;
+    z-index: 22;
+}
+
+#pointerLockHint.visible {
+    display: block;
+}
+
+@media (hover: none) and (pointer: coarse) {
+
+    #pointerLockHint,
+    #gtaCrosshair,
+    #bottomControlHint {
+        display: none !important;
+    }
+}
+
 /* =========================================================================
    GUNDARAAJ – LOOT CITY: CINEMATIC NON-SCROLLABLE START SCREEN
    ========================================================================= */
@@ -1738,13 +1875,9 @@ canvas#radarCanvas {
     max-height: 100dvh;
     overflow: hidden;
     background:
-        radial-gradient(circle at 72% 32%, rgba(249, 115, 22, 0.16) 0%, transparent 48%),
-        radial-gradient(circle at 50% 45%, rgba(9, 13, 24, 0.42) 0%, rgba(5, 8, 16, 0.88) 70%, rgba(2, 4, 10, 0.96) 100%);
+        radial-gradient(circle at 50% 34%, rgba(92, 68, 46, 0.20) 0%, rgba(16, 18, 22, 0.84) 60%, rgba(8, 9, 12, 0.96) 100%);
     padding:
-        max(14px, env(safe-area-inset-top))
-        max(16px, env(safe-area-inset-right))
-        max(14px, env(safe-area-inset-bottom))
-        max(16px, env(safe-area-inset-left));
+        max(16px, env(safe-area-inset-top)) max(18px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left));
     display: flex;
     align-items: center;
     justify-content: center;
@@ -1757,311 +1890,188 @@ canvas#radarCanvas {
 
 .gunda-menu {
     width: 100%;
-    max-width: 780px;
-    height: 100%;
-    max-height: min(680px, calc(100dvh - 28px));
+    max-width: 720px;
+    max-height: 100%;
     display: flex;
     flex-direction: column;
-    justify-content: space-between;
-    gap: clamp(8px, 1.6vh, 18px);
+    align-items: center;
+    justify-content: center;
+    gap: clamp(22px, 4.4vh, 44px);
     overflow: hidden;
 }
 
 .gunda-header {
     text-align: center;
     flex-shrink: 0;
-}
-
-.gunda-kicker {
-    display: inline-block;
-    font-size: clamp(9px, 1.3vw, 11px);
-    font-weight: 800;
-    letter-spacing: 2.6px;
-    color: #fb923c;
-    background: rgba(249, 115, 22, 0.12);
-    border: 1px solid rgba(249, 115, 22, 0.35);
-    padding: 3px 12px;
-    border-radius: 999px;
-    margin-bottom: 6px;
+    width: 100%;
 }
 
 .gunda-title {
     margin: 0;
-    font-size: clamp(2.1rem, 6.4vw, 4.1rem);
+    font-size: clamp(3.1rem, 9.2vw, 6.2rem);
     font-weight: 900;
     line-height: 0.96;
     letter-spacing: -1px;
-    color: #f8fafc;
-    text-shadow:
-        0 4px 22px rgba(249, 115, 22, 0.42),
-        0 2px 0 #0f172a;
+    background: linear-gradient(180deg, #d99b43 0%, #b85d27 58%, #8b3a1c 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    filter: drop-shadow(0 5px 14px rgba(0, 0, 0, 0.85));
 }
 
 .gunda-subtitle {
-    font-size: clamp(0.95rem, 2.4vw, 1.35rem);
-    font-weight: 900;
-    letter-spacing: 6px;
-    color: #facc15;
-    margin-top: 2px;
-    text-shadow: 0 2px 12px rgba(250, 204, 21, 0.32);
-}
-
-.gunda-tagline {
-    margin: 4px 0 0;
-    font-size: clamp(11px, 1.5vw, 13px);
-    font-weight: 600;
-    color: #94a3b8;
-    letter-spacing: 0.5px;
+    margin-top: clamp(4px, 0.8vh, 8px);
+    font-size: clamp(1.05rem, 2.6vw, 1.65rem);
+    font-weight: 700;
+    letter-spacing: 5px;
+    color: #d9d0c1;
+    text-transform: uppercase;
+    text-shadow: 0 2px 10px rgba(0, 0, 0, 0.75);
 }
 
 .gunda-missions-wrap {
-    flex: 1 1 auto;
+    width: 100%;
+    max-width: 560px;
+    flex-shrink: 1;
     min-height: 0;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    background: rgba(9, 13, 24, 0.72);
-    border: 1px solid rgba(248, 250, 252, 0.12);
-    border-radius: 18px;
-    padding: clamp(10px, 1.8vh, 16px) clamp(12px, 2vw, 18px);
-    box-shadow: 0 18px 42px rgba(0, 0, 0, 0.55);
-    overflow: hidden;
-}
-
-.gunda-section-lbl {
-    font-size: 11px;
-    font-weight: 800;
-    letter-spacing: 1.4px;
-    color: #cbd5e1;
-    margin-bottom: clamp(6px, 1.2vh, 10px);
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 8px;
-    flex-shrink: 0;
-}
-
-.gunda-section-lbl span {
-    font-weight: 600;
-    color: #94a3b8;
-    letter-spacing: 0.2px;
-    font-size: 10px;
+    pointer-events: none;
+    user-select: none;
 }
 
 .gunda-mission-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    column-gap: clamp(18px, 4vw, 48px);
+    row-gap: clamp(14px, 2.6vh, 24px);
+}
+
+.gunda-mission-item {
     display: flex;
     flex-direction: column;
-    gap: clamp(5px, 1vh, 8px);
-    min-height: 0;
-}
-
-.gunda-mission-card {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    width: 100%;
-    text-align: left;
-    background: rgba(15, 23, 42, 0.72);
-    border: 1px solid rgba(148, 163, 184, 0.18);
-    border-radius: 12px;
-    padding: clamp(7px, 1.2vh, 11px) 14px;
-    color: #f8fafc;
-}
-
-.gm-icon {
-    font-size: clamp(16px, 2.2vh, 21px);
-    width: clamp(30px, 4vh, 36px);
-    height: clamp(30px, 4vh, 36px);
-    border-radius: 10px;
-    background: rgba(248, 250, 252, 0.06);
-    display: flex;
     align-items: center;
     justify-content: center;
-    flex-shrink: 0;
-}
-
-.gm-info {
-    flex: 1;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 1px;
+    text-align: center;
+    padding: 4px 6px;
+    background: none;
+    border: none;
+    box-shadow: none;
+    pointer-events: none;
 }
 
 .gm-name {
-    font-size: clamp(11px, 1.55vh, 14px);
+    font-size: clamp(15px, 2.2vh, 20px);
     font-weight: 800;
-    letter-spacing: 0.4px;
-    color: #f8fafc;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    letter-spacing: 1.2px;
+    color: #e2ddd5;
+    text-transform: uppercase;
+    text-shadow: 0 2px 8px rgba(0, 0, 0, 0.8);
 }
 
-.gm-meta {
-    font-size: clamp(10px, 1.25vh, 11.5px);
-    color: #94a3b8;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
-.gm-arrow {
-    font-size: 18px;
-    font-weight: 900;
-    color: #64748b;
-    transition: color 0.14s ease, transform 0.14s ease;
-}
-
-.gunda-mission-card.selected .gm-arrow,
-.gunda-mission-card:hover .gm-arrow {
-    color: #fb923c;
-    transform: translateX(2px);
+.gm-sub {
+    margin-top: 2px;
+    font-size: clamp(11px, 1.5vh, 13.5px);
+    font-weight: 600;
+    font-style: italic;
+    color: #a39784;
+    text-shadow: 0 1px 6px rgba(0, 0, 0, 0.75);
 }
 
 .gunda-footer {
     flex-shrink: 0;
     display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 6px;
-}
-
-.gunda-actions {
-    display: flex;
-    align-items: center;
     justify-content: center;
-    gap: 10px;
     width: 100%;
 }
 
 .gunda-cta {
-    background: linear-gradient(135deg, #f97316, #dc2626);
-    color: #ffffff;
-    border: 1.5px solid rgba(254, 240, 138, 0.45);
-    border-radius: 12px;
-    padding: clamp(10px, 1.6vh, 13px) clamp(24px, 4vw, 38px);
-    font-size: clamp(13px, 1.8vh, 16px);
+    min-width: clamp(240px, 34vw, 360px);
+    background: linear-gradient(180deg, #b86728 0%, #8a4417 100%);
+    color: #f5efe6;
+    border: 1.5px solid #d4b07a;
+    border-radius: 10px;
+    padding: clamp(16px, 2.5vh, 22px) clamp(56px, 9vw, 96px);
+    font-size: clamp(20px, 2.8vh, 26px);
     font-weight: 900;
-    letter-spacing: 1.2px;
+    letter-spacing: 4px;
     cursor: pointer;
-    box-shadow: 0 8px 24px rgba(239, 68, 68, 0.35);
-    transition: transform 0.12s ease, filter 0.12s ease;
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+    transition: transform 0.12s ease, background 0.14s ease, border-color 0.14s ease;
 }
 
 .gunda-cta:hover {
-    filter: brightness(1.08);
-    transform: translateY(-1px);
+    background: linear-gradient(180deg, #c7722f 0%, #984c1b 100%);
+    border-color: #e7cca0;
 }
 
 .gunda-cta:active {
     transform: scale(0.97);
 }
 
-.gunda-sec-btn {
-    background: rgba(15, 23, 42, 0.8);
-    color: #cbd5e1;
-    border: 1px solid rgba(148, 163, 184, 0.3);
-    border-radius: 12px;
-    padding: clamp(10px, 1.6vh, 13px) 16px;
-    font-size: clamp(11px, 1.5vh, 13px);
-    font-weight: 800;
-    letter-spacing: 0.8px;
-    cursor: pointer;
-    transition: background 0.12s ease, color 0.12s ease;
-}
-
-.gunda-sec-btn:hover {
-    background: rgba(30, 41, 59, 0.95);
-    color: #f8fafc;
-}
-
-.gunda-credits {
-    font-size: 10px;
-    color: #64748b;
-    letter-spacing: 0.6px;
-}
-
-/* Mobile Portrait compact scaling (zero scroll) */
-@media (max-width: 600px) {
+@media (max-width: 520px) {
     .gunda-menu {
-        max-height: calc(100dvh - 16px);
-        gap: 8px;
-    }
-
-    .gunda-tagline,
-    .gunda-section-lbl span,
-    .gm-meta {
-        display: none;
-    }
-
-    .gunda-mission-card {
-        padding: 8px 10px;
-        gap: 10px;
-    }
-
-    .gm-name {
-        font-size: 11.5px;
-    }
-}
-
-/* Mobile / Short Landscape compact 2-column grid (zero scroll) */
-@media (orientation: landscape) and (max-height: 540px) {
-    .gunda-menu {
-        max-width: 920px;
-        max-height: calc(100dvh - 14px);
-        gap: 6px;
-    }
-
-    .gunda-kicker,
-    .gunda-tagline,
-    .gunda-credits,
-    .gm-meta {
-        display: none;
+        gap: 20px;
     }
 
     .gunda-title {
-        font-size: 1.75rem;
+        font-size: clamp(2.6rem, 13vw, 3.6rem);
     }
 
     .gunda-subtitle {
-        font-size: 0.85rem;
+        font-size: 1rem;
         letter-spacing: 4px;
     }
 
-    .gunda-missions-wrap {
-        padding: 8px 12px;
-    }
-
-    .gunda-section-lbl {
-        margin-bottom: 5px;
-        font-size: 10px;
-    }
-
     .gunda-mission-grid {
-        display: grid;
-        grid-template-columns: repeat(2, 1fr);
-        gap: 6px;
-    }
-
-    .gunda-mission-card {
-        padding: 6px 10px;
-        gap: 8px;
-    }
-
-    .gm-icon {
-        width: 26px;
-        height: 26px;
-        font-size: 14px;
+        column-gap: 12px;
+        row-gap: 14px;
     }
 
     .gm-name {
+        font-size: 13.5px;
+    }
+
+    .gm-sub {
         font-size: 11px;
     }
 
-    .gunda-cta,
-    .gunda-sec-btn {
-        padding: 7px 18px;
-        font-size: 12px;
+    .gunda-cta {
+        min-width: 240px;
+        padding: 15px 48px;
+        font-size: 19px;
+    }
+}
+
+@media (orientation: landscape) and (max-height: 540px) {
+    .gunda-menu {
+        gap: 12px;
+    }
+
+    .gunda-title {
+        font-size: clamp(2.2rem, 6.5vw, 3.3rem);
+    }
+
+    .gunda-subtitle {
+        font-size: 0.9rem;
+        letter-spacing: 3.5px;
+        margin-top: 2px;
+    }
+
+    .gunda-mission-grid {
+        row-gap: 8px;
+        column-gap: 24px;
+    }
+
+    .gm-name {
+        font-size: 13.5px;
+    }
+
+    .gm-sub {
+        font-size: 10.5px;
+    }
+
+    .gunda-cta {
+        min-width: 220px;
+        padding: 11px 44px;
+        font-size: 17px;
     }
 }

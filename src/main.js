@@ -115,9 +115,6 @@ window.addEventListener('keydown', (e) => {
 
     if (e.code === 'KeyF') {
         handleEnterExitVehicle();
-    } else if (e.code === 'Space') {
-        e.preventDefault();
-        triggerBribe();
     } else if (e.code === 'KeyB') {
         triggerBribe();
     } else if (e.code === 'KeyE') {
@@ -159,7 +156,9 @@ window.addEventListener('keydown', (e) => {
     } else if (e.code === 'KeyM') {
         if (!e.repeat) toggleFullMap();
     } else if (e.code === 'Escape') {
-        if (state.mapOpen) {
+        if (document.pointerLockElement === webglCanvas) {
+            document.exitPointerLock();
+        } else if (state.mapOpen) {
             toggleFullMap(false);
         } else if (state.mode === 'PLAYING') {
             state.mode = 'PAUSED';
@@ -185,7 +184,35 @@ window.addEventListener('keyup', (e) => {
     }
 });
 
-// --- Mouse Camera Orbit & Zoom + Melee / Bribe ---
+// --- GTA-Style Pointer Lock Mouse Look & Aiming ---
+const _isTouchDevice = () => !!(window.matchMedia && window.matchMedia('(hover: none) and (pointer: coarse)').matches);
+
+function updatePointerLockUI() {
+    const locked = document.pointerLockElement === webglCanvas;
+    const isPlaying = state.mode === 'PLAYING' && !state.mapOpen;
+    const modalOpen = !!(ui.kabzaResultModal && ui.kabzaResultModal.classList.contains('visible'));
+    if (locked && (!isPlaying || modalOpen) && document.exitPointerLock) {
+        document.exitPointerLock();
+    }
+    if (ui.pointerLockHint) {
+        ui.pointerLockHint.classList.toggle('visible', isPlaying && !locked && !modalOpen && !_isTouchDevice());
+    }
+    if (ui.gtaCrosshair) {
+        const p = state.player;
+        const showAim = isPlaying && !p?.vehicle && !p?.aircraft && (aimState.isAiming || (locked && p?.weapon === 3));
+        ui.gtaCrosshair.classList.toggle('visible', !!showAim);
+    }
+}
+
+document.addEventListener('pointerlockchange', () => {
+    if (document.pointerLockElement !== webglCanvas) {
+        aimState.isAiming = false;
+        aimState.holdingFire = false;
+        camOrbit.dragging = false;
+    }
+    updatePointerLockUI();
+});
+
 function updateMouseNdc(e) {
     mouseNdc.x = (e.clientX / window.innerWidth) * 2 - 1;
     mouseNdc.y = -(e.clientY / window.innerHeight) * 2 + 1;
@@ -194,24 +221,52 @@ function updateMouseNdc(e) {
 webglCanvas.addEventListener('pointerdown', (e) => {
     updateMouseNdc(e);
     const p = state.player;
-    if (e.button === 0 && state.mode === 'PLAYING' && p && p.vehicle && p.vehicle.kind === 'tipper' && (p.weapon === 3 || p.weapon === 4)) {
+    if (state.mode !== 'PLAYING' || state.mapOpen) return;
+
+    // Request Pointer Lock on desktop gameplay click if not yet locked
+    if (e.pointerType !== 'touch' && !_isTouchDevice() && document.pointerLockElement !== webglCanvas) {
+        if (webglCanvas.requestPointerLock) webglCanvas.requestPointerLock();
+        return;
+    }
+
+    if (e.button === 0 && p && p.vehicle && p.vehicle.kind === 'tipper' && (p.weapon === 3 || p.weapon === 4)) {
         if (p.weapon === 3) performGunAttack();
         else performBombAttack();
         return;
     }
+
+    if (document.pointerLockElement === webglCanvas) {
+        if (e.button === 0) {
+            if (p && p.weapon === 3) aimState.holdingFire = true;
+            performAttack();
+        } else if (e.button === 2) {
+            aimState.isAiming = true;
+            updatePointerLockUI();
+        }
+        return;
+    }
+
     if (e.button === 0 || e.button === 1) {
         camOrbit.dragging = true;
         camOrbit.lastX = e.clientX;
         camOrbit.lastY = e.clientY;
         camOrbit.moved = 0;
     } else if (e.button === 2) {
-        triggerBribe();
+        aimState.isAiming = true;
+        updatePointerLockUI();
     }
 });
 
 window.addEventListener('pointermove', (e) => {
     if (state.player && state.player.vehicle && state.player.vehicle.kind === 'tipper') {
         updateMouseNdc(e);
+    }
+    if (document.pointerLockElement === webglCanvas && state.mode === 'PLAYING' && !state.mapOpen) {
+        const sens = camOrbit.sensitivity || 0.0024;
+        camOrbit.yaw -= (e.movementX || 0) * sens;
+        camOrbit.pitch = clamp(camOrbit.pitch + (e.movementY || 0) * sens * 0.75, -0.22, 0.85);
+        camOrbit.lastMouseAt = state.time || 0;
+        return;
     }
     if (!camOrbit.dragging) return;
     const dx = e.clientX - camOrbit.lastX;
@@ -221,10 +276,15 @@ window.addEventListener('pointermove', (e) => {
     camOrbit.moved += Math.hypot(dx, dy);
     camOrbit.yaw -= dx * 0.007;
     camOrbit.pitch = clamp(camOrbit.pitch + dy * 0.005, -0.2, 0.85);
+    camOrbit.lastMouseAt = state.time || 0;
 });
 
 window.addEventListener('pointerup', (e) => {
-    aimState.holdingFire = false;
+    if (e.button === 0) aimState.holdingFire = false;
+    if (e.button === 2) {
+        aimState.isAiming = false;
+        updatePointerLockUI();
+    }
     aimState.holdingBomb = false;
     aimState.bombAiming = false;
     if (camOrbit.dragging) {
@@ -253,12 +313,6 @@ webglCanvas.addEventListener('contextmenu', (e) => {
 });
 
 // --- UI Buttons ---
-if (ui.menuHelpBtn) {
-    ui.menuHelpBtn.addEventListener('click', () => {
-        if (ui.helpModal) ui.helpModal.classList.remove('hidden');
-    });
-}
-
 ui.playBtn.addEventListener('click', () => {
     startNewCampaign();
 });
@@ -533,6 +587,7 @@ function animate(currentTime) {
 
     if (state.mode === 'PLAYING' || state.mode === 'RECOVERING') {
         updateSimulation(dt);
+        updatePointerLockUI();
     } else if (state.mode === 'START') {
         const t = currentTime * 0.00011;
         engine.camera.position.set(Math.sin(t) * 78, 28, Math.cos(t) * 78);

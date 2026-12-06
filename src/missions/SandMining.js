@@ -66,6 +66,7 @@ function failSandMission(v, reason) {
     const { scene } = engine;
     if (v) {
         v.sandLoad = 0;
+        v.sandMissionActive = false;
         v.sandLoadingStarted = false;
         v.hadSandRun = false;
         v.sandSpilled = false;
@@ -115,10 +116,20 @@ export function tryStartSandMining() {
         return true;
     }
     if (v.sandLoad >= 100) {
-        showToast('🚚 Tipper is already 100% loaded! Drive to Sand Storage Dumpyard!', '#4ade80');
+        if (!v.sandMissionActive) {
+            v.sandMissionActive = true;
+            v.hadSandRun = true;
+            v.sandSpilled = false;
+            v.sandWarnStage = 0;
+            sfx.tenderWin();
+            showToast('🚚 SAND MINING STARTED! Deliver sand to Sand Storage Dumpyard!', '#4ade80');
+        } else {
+            showToast('🚚 Tipper is already 100% loaded! Drive to Sand Storage Dumpyard!', '#4ade80');
+        }
         return true;
     }
     if (!v.sandLoadingStarted) {
+        v.sandMissionActive = true;
         v.sandLoadingStarted = true;
         v.sandSpilled = false;
         v.hadSandRun = false;
@@ -139,6 +150,8 @@ export function restartSandMission() {
         tv.yaw = Math.PI / 2;
         tv.rollAngle = 0; tv.rollVel = 0; tv.rolledOver = false;
         tv.sandLoad = 0;
+        tv.sandMissionActive = false;
+        tv.sandLoadingStarted = false;
         tv.hadSandRun = false;
         tv.sandWarnStage = 0;
         tv.hp = tv.maxHp;
@@ -243,7 +256,7 @@ export function updateSandMining(dt) {
 
     const v = p.vehicle;
     const isTipper = v && v.kind === 'tipper';
-    const sandRun = isTipper && (v.sandLoad || 0) > 0;
+    const sandRun = isTipper && !!v.sandMissionActive && (v.sandLoad || 0) > 0;
     let pillMsg = '';
 
     if (sandRun) {
@@ -322,7 +335,7 @@ export function updateSandMining(dt) {
         const targetArmRot = cp.brokenTimer > 0 ? 1.45 : (cp.openTimer > 0 ? -1.32 : 0);
         cp.armPivot.rotation.x = lerp(cp.armPivot.rotation.x, targetArmRot, dt * 8);
 
-        if (isTipper && v.sandLoad > 5) {
+        if (sandRun && v.sandLoad > 5) {
             const dCp = dist2D(v.x, v.z, cp.x, cp.z);
             if (dCp < 18 && !isOpen && !pillMsg) {
                 pillMsg = '☠️ MAFIA AMBUSH GATE: RAM AT SPEED OR BRIBE [Space/B]!';
@@ -413,13 +426,13 @@ export function updateSandMining(dt) {
     }
 
     // Mark active delivery once tipper leaves loading ghat with >= MIN_SAND_DELIVERY
-    if (isTipper && v.sandLoad >= MIN_SAND_DELIVERY && v.x < 294) {
+    if (sandRun && v.sandLoad >= MIN_SAND_DELIVERY && v.x < 294) {
         v.hadSandRun = true;
     }
 
     // Sand Cargo HUD & warning thresholds (80% minor, 60% serious, < MIN_SAND_DELIVERY fail)
     if (ui.sandHud) {
-        if (isTipper && (v.sandLoad > 0 || v.dumpyardUnload)) {
+        if (sandRun || (isTipper && v.dumpyardUnload)) {
             const pct = Math.round(v.sandLoad);
             ui.sandHud.classList.add('visible');
             ui.sandHudLbl.textContent = `SAND LOAD: ${pct}%`;
@@ -451,7 +464,7 @@ export function updateSandMining(dt) {
     }
 
     // Fail Sand Theft immediately if cargo falls below MIN_SAND_DELIVERY (70%) during delivery
-    if (isTipper && v.hadSandRun && !v.dumpyardUnload && v.sandLoad < MIN_SAND_DELIVERY) {
+    if (sandRun && v.hadSandRun && !v.dumpyardUnload && v.sandLoad < MIN_SAND_DELIVERY) {
         failSandMission(v, 'SAND WASTED! Not enough sand left for delivery!');
         return;
     }
@@ -467,7 +480,7 @@ export function updateSandMining(dt) {
         }
     }
 
-    if (isTipper && v.sandLoad > 5) {
+    if (sandRun && v.sandLoad > 5) {
         for (const d of state.sandDropoffs) {
             const distD = dist2D(v.x, v.z, d.x, d.z);
             if (distD < d.r) {
@@ -475,6 +488,7 @@ export function updateSandMining(dt) {
                     const frac = v.sandLoad / 100;
                     const payout = Math.round(lerp(d.minPay, d.maxPay, frac));
                     v.sandLoad = 0;
+                    v.sandMissionActive = false;
                     v.bedTiltTimer = 1.8;
                     state.cash += payout;
                     state.stats.cashCollected += payout;
@@ -499,12 +513,12 @@ export function updateSandMining(dt) {
 
     if (state.sandDumpyard) {
         const dy = state.sandDumpyard;
-        const hasSand = isTipper && (v.sandLoad || 0) > 0;
+        const hasSand = sandRun;
         if (dy.beacon) {
             dy.beacon.visible = hasSand;
             if (hasSand) dy.beacon.rotation.y += dt * 1.4;
         }
-        if (isTipper && (v.sandLoad > 0 || v.dumpyardUnload)) {
+        if (sandRun || (isTipper && v.dumpyardUnload)) {
             const distYard = dist2D(v.x, v.z, dy.x, dy.z);
             if (v.dumpyardUnload) {
                 const u = v.dumpyardUnload;
@@ -525,6 +539,7 @@ export function updateSandMining(dt) {
                     const mafiaBonus = (v.mafiasEliminated || 0) > 0 ? 12000 : 0;
                     const totalPay = basePay + zeroSpillBonus + mafiaBonus;
                     v.sandLoad = 0;
+                    v.sandMissionActive = false;
                     v.hadSandRun = false;
                     v.sandSpilled = false;
                     v.mafiasEliminated = 0;

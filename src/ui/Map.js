@@ -172,7 +172,7 @@ export function renderRadar(px, pz, pyaw) {
             radarCtx.beginPath(); radarCtx.arc(cpx, cpy, 3, 0, Math.PI * 2); radarCtx.fill();
         }
     }
-    const carryingSand = state.player && state.player.vehicle && state.player.vehicle.kind === 'tipper' && (state.player.vehicle.sandLoad || 0) > 5;
+    const carryingSand = state.player && state.player.vehicle && state.player.vehicle.kind === 'tipper' && !!state.player.vehicle.sandMissionActive && (state.player.vehicle.sandLoad || 0) > 5;
     for (const d of state.sandDropoffs) {
         let dx = toX(d.x) - cx, dy = toY(d.z) - cy;
         const distM = Math.hypot(dx, dy);

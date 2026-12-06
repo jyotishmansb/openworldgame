@@ -349,7 +349,7 @@ export function createHumanRig(opts = {}) {
     const shoulders = new THREE.Group();
     shoulders.position.set(0, 0.80, 0);
 
-    const armL = new THREE.Group(); armL.position.set(-0.52, 0, 0);
+    const armL = new THREE.Group(); armL.position.set(0.52, 0, 0);
 
     const upperArmL = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.095, 0.44, 14), shirtMat);
     upperArmL.position.y = -0.22; upperArmL.castShadow = true;
@@ -369,7 +369,7 @@ export function createHumanRig(opts = {}) {
     const palmL = new THREE.Mesh(new THREE.SphereGeometry(0.088, 12, 10), skinMat);
     palmL.scale.set(0.85, 1.1, 0.6);
     const thumbL = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.022, 0.10, 8), skinMat);
-    thumbL.rotation.z = -0.55; thumbL.rotation.y = 0.3; thumbL.position.set(0.08, 0.01, 0.03);
+    thumbL.rotation.z = 0.55; thumbL.rotation.y = -0.3; thumbL.position.set(-0.08, 0.01, 0.03);
 
     handGroupL.add(palmL, thumbL);
     elbowPivotL.add(elbowL, forearmL, handGroupL);
@@ -389,7 +389,7 @@ export function createHumanRig(opts = {}) {
     }
     armL.add(upperArmL, elbowPivotL);
 
-    const armR = new THREE.Group(); armR.position.set(0.52, 0, 0);
+    const armR = new THREE.Group(); armR.position.set(-0.52, 0, 0);
     const upperArmR = upperArmL.clone();
     const elbowPivotR = new THREE.Group();
     elbowPivotR.position.set(0, -0.44, 0);
@@ -400,7 +400,7 @@ export function createHumanRig(opts = {}) {
     handGroupR.position.set(0, -0.42, 0);
     const palmR = palmL.clone();
     const thumbR = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.022, 0.10, 8), skinMat);
-    thumbR.rotation.z = 0.55; thumbR.rotation.y = -0.3; thumbR.position.set(-0.08, 0.01, 0.03);
+    thumbR.rotation.z = -0.55; thumbR.rotation.y = 0.3; thumbR.position.set(0.08, 0.01, 0.03);
     handGroupR.add(palmR, thumbR);
 
     // ================= WEAPONS ATTACHED TO RIGHT HAND =================
@@ -493,8 +493,8 @@ export function resetHumanRigPose(rig) {
     if (rig.kneeR) rig.kneeR.rotation.set(0, 0, 0);
     if (rig.footL) rig.footL.rotation.set(0, 0, 0);
     if (rig.footR) rig.footR.rotation.set(0, 0, 0);
-    if (rig.armL) { rig.armL.position.set(-0.52, 0, 0); rig.armL.rotation.set(0, 0, 0); }
-    if (rig.armR) { rig.armR.position.set(0.52, 0, 0); rig.armR.rotation.set(0, 0, 0); }
+    if (rig.armL) { rig.armL.position.set(0.52, 0, 0); rig.armL.rotation.set(0, 0, 0); }
+    if (rig.armR) { rig.armR.position.set(-0.52, 0, 0); rig.armR.rotation.set(0, 0, 0); }
     if (rig.elbowL) rig.elbowL.rotation.set(0, 0, 0);
     if (rig.elbowR) rig.elbowR.rotation.set(0, 0, 0);
     if (rig.handL) rig.handL.rotation.set(0, 0, 0);

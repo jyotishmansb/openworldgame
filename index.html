@@ -3,14 +3,17 @@
 
 <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-    <title>GundaRaaj – Loot City</title>
+    <meta name="viewport"
+        content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <title>GundaRaj – Loot City</title>
     <link rel="stylesheet" href="./src/styles/main.css" />
 </head>
 
 <body>
     <div id="viewport">
         <canvas id="webglCanvas"></canvas>
+        <div id="gtaCrosshair" aria-hidden="true"><span></span></div>
+        <div id="pointerLockHint">🖱️ Click game screen to enable mouse look • <b>ESC</b> to unlock</div>
         <div id="comicLayer"></div>
         <div id="toastFeed"></div>
 
@@ -83,13 +86,8 @@
         <div id="hud">
             <!-- TOP BAR -->
             <div class="hud-top">
-                <!-- Top-Left: Quick Controls -->
-                <div class="hud-left">
-                    <div class="panel controls-hint">
-                        <b>WASD</b> Move/Drive • <b>F</b> Steal/Exit • <b>G</b> Dump Sand / Bomb • <b>B/Space</b>
-                        Bribe/Pass • <b>E</b> Interact • <b>M</b> Map • <b>H</b> Horn • <b>C</b> Cam
-                    </div>
-                </div>
+                <!-- Top-Left Spacer -->
+                <div class="hud-left"></div>
 
                 <!-- Top-Center: Status Pills -->
                 <div class="hud-center">
@@ -122,7 +120,8 @@
                     </div>
                     <div id="paperPhoneCall">📞 <span id="paperPhoneTxt">Incoming Call...</span></div>
                     <div id="sandHud">
-                        <div class="kabza-row"><span style="color:#fde047;" id="sandHudLbl">SAND LOAD: 100%</span><span id="sandHudWarn" style="color:#4ade80;">SAFE (Min 40%)</span></div>
+                        <div class="kabza-row"><span style="color:#fde047;" id="sandHudLbl">SAND LOAD: 100%</span><span
+                                id="sandHudWarn" style="color:#4ade80;">SAFE (Min 40%)</span></div>
                         <div class="kabza-track" style="position:relative;margin-bottom:2px;">
                             <div id="sandHudFill"></div>
                             <div id="sandMinMark" title="Minimum 40%"></div>
@@ -140,13 +139,14 @@
                         <div class="kabza-track">
                             <div id="kabzaHpFill"></div>
                         </div>
-                        <div class="kabza-row"><span style="color:#93c5fd;">👷 RAJU MISTRI</span><span
-                                id="kabzaRajuLbl" style="color:#93c5fd;">120 HP</span></div>
+                        <div class="kabza-row"><span style="color:#93c5fd;">👷 RAJU MISTRI</span><span id="kabzaRajuLbl"
+                                style="color:#93c5fd;">120 HP</span></div>
                         <div class="kabza-track" style="margin-bottom:5px;">
                             <div id="kabzaRajuFill"></div>
                         </div>
-                        <div class="kabza-row" style="margin-bottom:2px;"><span id="kabzaObjLbl" style="color:#fef08a;">OBJECTIVE: DEFEND SITE</span><span
-                                id="kabzaEnemiesLbl" style="color:#fca5a5;">ENEMIES: 0</span></div>
+                        <div class="kabza-row" style="margin-bottom:2px;"><span id="kabzaObjLbl"
+                                style="color:#fef08a;">OBJECTIVE: DEFEND SITE</span><span id="kabzaEnemiesLbl"
+                                style="color:#fca5a5;">ENEMIES: 0</span></div>
                     </div>
                     <div id="stampProgressWrap">
                         <div id="stampProgressLbl"><span id="stampProgressTxt">📄 File Getting Stamped...</span><span
@@ -165,17 +165,17 @@
 
                     <div class="panel gta-stats">
                         <div class="cash-stars">
-                            <div class="cash-val" id="cashVal">₹3,000</div>
                             <div class="stars-wrap" id="starsWrap" title="Wanted Level">
                                 <span class="star">★</span>
                                 <span class="star">★</span>
                                 <span class="star">★</span>
                                 <span class="star">★</span>
                             </div>
+                            <div class="cash-val" id="cashVal"><span>₹</span> 3,000</div>
                         </div>
                         <div id="wantedObj"></div>
 
-                        <div class="bar-block">
+                        <div class="bar-block hp-compact">
                             <div class="bar-lbl"><span>Health</span><span id="hpVal">100%</span></div>
                             <div class="bar-track">
                                 <div class="bar-fill" id="hpFill"></div>
@@ -210,10 +210,15 @@
                         <button class="m-act-btn m-primary" id="mBtnAttack" title="Attack / Shoot">✊</button>
                     </div>
                     <button class="act-btn weapon-modern" id="btnWeapon">
-                        <span class="act-k">Q / 1-4</span>
                         <div class="act-t"><span class="act-n" id="btnWeaponLbl">✊ Fists</span><span class="act-s"
-                                id="btnWeaponSub">1-4 / Q to Swap</span></div>
+                                id="btnWeaponSub">Melee</span></div>
                     </button>
+                </div>
+                <div id="bottomControlHint">
+                    <b>Esc</b> unlock Mouse •
+                    <b>B</b> Bribe •
+                    <b>Q</b> Weapon
+
                 </div>
             </div>
         </div>
@@ -222,67 +227,61 @@
         <div class="modal-bg gunda-start-bg" id="startModal">
             <div class="gunda-menu">
                 <header class="gunda-header">
-                    <div class="gunda-kicker">OPEN-WORLD CRIME • POLITICAL SATIRE</div>
-                    <h1 class="gunda-title">GundaRaaj</h1>
-                    <div class="gunda-subtitle">LOOT CITY</div>
-                    <p class="gunda-tagline">Rule the streets. Own the city.</p>
+                    <h1 class="gunda-title">GundaRaJ</h1>
+                    <div class="gunda-subtitle">Loot City</div>
                 </header>
 
-                <section class="gunda-missions-wrap" aria-label="Missions and Activities">
-                    <div class="gunda-section-lbl">MISSIONS &amp; ACTIVITIES IN LOOT CITY</div>
-                    <div class="gunda-mission-grid" id="gundaMissionGrid">
-                        <div class="gunda-mission-card">
-                            <span class="gm-icon">🏗️</span>
-                            <div class="gm-info">
-                                <span class="gm-name">1. LAND GRABBING — ZAMEEN KABZA</span>
-                                <span class="gm-meta">Defend Raju Mistri &amp; build the boundary wall</span>
-                            </div>
+                <section class="gunda-missions-wrap" aria-label="City Activities">
+                    <div class="gunda-mission-grid">
+                        <div class="gunda-mission-item">
+                            <span class="gm-name">LAND GRAB</span>
+                            <span class="gm-sub">(Zameen Kabza)</span>
                         </div>
-                        <div class="gunda-mission-card">
-                            <span class="gm-icon">⛏️</span>
-                            <div class="gm-info">
-                                <span class="gm-name">2. SAND MINING — REIT CHORI</span>
-                                <span class="gm-meta">Load sand at River Ghat JCB &amp; deliver to Dumpyard</span>
-                            </div>
+                        <div class="gunda-mission-item">
+                            <span class="gm-name">PAPER LEAK</span>
                         </div>
-                        <div class="gunda-mission-card">
-                            <span class="gm-icon">📄</span>
-                            <div class="gm-info">
-                                <span class="gm-name">3. PAPER LEAK</span>
-                                <span class="gm-meta">Smuggle leaked exam papers past police heat</span>
-                            </div>
+                        <div class="gunda-mission-item">
+                            <span class="gm-name">SAND THEFT</span>
+                            <span class="gm-sub">(Reit Chori)</span>
                         </div>
-                        <div class="gunda-mission-card">
-                            <span class="gm-icon">💰</span>
-                            <div class="gm-info">
-                                <span class="gm-name">4. HAFTA VASHULI</span>
-                                <span class="gm-meta">Collect weekly protection money from city shops</span>
-                            </div>
+                        <div class="gunda-mission-item">
+                            <span class="gm-name">HAFTA VASULI</span>
                         </div>
-                        <div class="gunda-mission-card">
-                            <span class="gm-icon">💸</span>
-                            <div class="gm-info">
-                                <span class="gm-name">5. GIVE BRIBE</span>
-                                <span class="gm-meta">Pay off cops, Party HQ &amp; Babu Office</span>
-                            </div>
+                        <div class="gunda-mission-item">
+                            <span class="gm-name">BRIBE Police, Neta, Babu</span>
                         </div>
                     </div>
                 </section>
 
                 <footer class="gunda-footer">
-                    <div class="gunda-actions">
-                        <button class="gunda-cta" id="playBtn">START GAME</button>
-                        <button class="gunda-sec-btn" id="menuHelpBtn" type="button">CONTROLS</button>
-                    </div>
-                    <div class="gunda-credits">GundaRaaj – Loot City • Desktop &amp; Mobile WebGL Edition</div>
+                    <button class="gunda-cta" id="playBtn" type="button">START</button>
                 </footer>
             </div>
         </div>
 
         <!-- HELP / PAUSE MODAL -->
         <div class="modal-bg hidden" id="helpModal">
-            <div class="modal-card" style="max-width:560px;">
-                <h2 style="margin:0 0 8px; font-weight:900;">Grand Theft Fixer — Field Manual</h2>
+            <div class="modal-card" style="max-width:600px;">
+                <h2 style="margin:0 0 8px; font-weight:900;">GundaRaj – Loot City • Controls &amp; Guide</h2>
+                <div class="keys-strip" style="margin-bottom:12px;">
+                    <span><b>WASD</b> Move / Drive</span>
+                    <span><b>Mouse</b> Look Around</span>
+                    <span><b>RMB</b> Aim</span>
+                    <span><b>LMB / J</b> Attack / Shoot</span>
+                    <span><b>K</b> Kick</span>
+                    <span><b>SPACE</b> Jump</span>
+                    <span><b>SHIFT</b> Sprint / Boost</span>
+                    <span><b>F</b> Enter / Exit</span>
+                    <span><b>E</b> Interact / Start Mission</span>
+                    <span><b>B</b> Give Bribe</span>
+                    <span><b>1-4 / Q</b> Weapons</span>
+                    <span><b>R</b> Reload</span>
+                    <span><b>G</b> Dump Sand / Bomb</span>
+                    <span><b>M</b> Full Map</span>
+                    <span><b>H</b> Horn / Siren</span>
+                    <span><b>C</b> Camera Mode</span>
+                    <span><b>ESC</b> Unlock Mouse / Pause</span>
+                </div>
                 <div class="feat-grid" style="grid-template-columns:1fr 1fr;">
                     <div class="feat-box">
                         <div class="feat-h">🏍️ Bikes &amp; Bicycles</div>
@@ -300,9 +299,9 @@
                             respawn for a small hospital/bail fee.</div>
                     </div>
                     <div class="feat-box">
-                        <div class="feat-h">📷 Orbit &amp; Zoom</div>
-                        <div class="feat-b">Drag mouse to orbit camera, scroll wheel to zoom, or press <b>C</b> to
-                            switch between Chase, Action &amp; GTA Isometric view.</div>
+                        <div class="feat-h">📷 Mouse Look &amp; Zoom</div>
+                        <div class="feat-b">Click the game screen to lock mouse look, press <b>ESC</b> to unlock, scroll
+                            wheel to zoom, or press <b>C</b> to switch camera modes.</div>
                     </div>
                 </div>
                 <div style="display:flex; justify-content:center; gap:10px; flex-wrap:wrap;">
@@ -356,4 +355,5 @@
     </div>
     <script type="module" src="./src/main.js"></script>
 </body>
+
 </html>

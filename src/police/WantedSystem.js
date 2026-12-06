@@ -12,7 +12,7 @@ import { engine, shockwaves, state } from '../core/State.js';
 
 export function isSandRunActive() {
     const p = state.player;
-    return !!(p && p.vehicle && p.vehicle.kind === 'tipper' && (p.vehicle.sandLoad || 0) > 0);
+    return !!(p && p.vehicle && p.vehicle.kind === 'tipper' && p.vehicle.sandMissionActive && (p.vehicle.sandLoad || 0) > 0);
 }
 
 export function isPaperLeakActive() {

@@ -264,7 +264,12 @@ export function updatePlayerOnFoot(dt) {
     p.vz = _animDamp(p.vz, targetVz, velRate, dt);
 
     let turnDiff = 0;
-    if (mag > 0.08) {
+    const isAimingNow = aimState.isAiming || (p.weapon === 3 && p.gunAimTimer > 0);
+    if (isAimingNow) {
+        const camAimYaw = Math.atan2(camFwd.x, camFwd.z);
+        turnDiff = normAngle(camAimYaw - p.yaw);
+        p.yaw = lerpAngle(p.yaw, camAimYaw, 1 - Math.exp(-16 * dt));
+    } else if (mag > 0.08) {
         const desiredYaw = Math.atan2(moveDir.x, moveDir.z);
         turnDiff = normAngle(desiredYaw - p.yaw);
         const turnSpeed = p.strike ? 9.0 : (p.isBlocking ? 10.0 : 13.5);
@@ -281,6 +286,10 @@ export function updatePlayerOnFoot(dt) {
     pushOutOfBuildings(p, 0.75, false);
 
     const surf = sampleFlyoverSurface(p.x, p.z, p.y);
+    if (keys['Space'] && p.y <= surf.h + 0.16 && !p.parachute && p.vy <= 0.1) {
+        p.vy = 9.8;
+        p.y = surf.h + 0.2;
+    }
     if (p.y > surf.h + 0.15) {
         if (!p.parachute && p.y > surf.h + 10.0 && p.vy < -8.0) {
             deployParachute(p);
@@ -474,53 +483,53 @@ export function updatePlayerOnFoot(dt) {
     } else if (p.weapon === 3 && !p.strike && !p.isBlocking) {
         const rec = p.gunRecoil || 0;
         const isReloading = p.reloadTimer > 0;
-        const isAiming = !isReloading && (p.gunAimTimer > 0 || aimState.holdingFire);
+        const isAiming = !isReloading && (p.gunAimTimer > 0 || aimState.holdingFire || aimState.isAiming);
         if (isReloading) {
             const relT = Math.sin(state.time * 14) * 0.08;
-            pose.spineY = lerp(pose.spineY, -0.10, 0.7);
+            pose.spineY = lerp(pose.spineY, 0.10, 0.7);
             pose.spineX = lerp(pose.spineX, pose.spineX + 0.08, 0.7);
             pose.armRX = lerp(pose.armRX, -1.02 + relT, 0.85);
-            pose.armRZ = lerp(pose.armRZ, -0.26, 0.85);
+            pose.armRZ = lerp(pose.armRZ, 0.26, 0.85);
             pose.elbowR = lerp(pose.elbowR, -1.18, 0.85);
             pose.handRX = 0.88;
-            pose.handRY = 0.38;
+            pose.handRY = -0.38;
             pose.armLX = lerp(pose.armLX, -1.12 - relT, 0.85);
-            pose.armLZ = lerp(pose.armLZ, 0.54, 0.85);
+            pose.armLZ = lerp(pose.armLZ, -0.54, 0.85);
             pose.elbowL = lerp(pose.elbowL, -1.38, 0.85);
             pose.handLX = 0.72;
-            pose.handLY = -0.35;
+            pose.handLY = 0.35;
         } else if (isAiming) {
-            pose.spineY = lerp(pose.spineY, -0.14, 0.85);
+            pose.spineY = lerp(pose.spineY, 0.14, 0.85);
             pose.spineX = lerp(pose.spineX, pose.spineX + 0.06 - 0.10 * rec, 0.85);
-            pose.headY = lerp(pose.headY, 0.14, 0.85);
+            pose.headY = lerp(pose.headY, -0.14, 0.85);
             pose.armRX = lerp(pose.armRX, -1.46 - 0.16 * rec, 0.92);
-            pose.armRZ = lerp(pose.armRZ, -0.14, 0.92);
+            pose.armRZ = lerp(pose.armRZ, 0.14, 0.92);
             pose.armRZPos = lerp(pose.armRZPos, 0.05 - 0.06 * rec, 0.92);
             pose.elbowR = lerp(pose.elbowR, -0.14 - 0.18 * rec, 0.92);
             // Align wrist so barrel points horizontally forward, kicking upward on recoil
             pose.handRX = 1.48 - 0.28 * rec;
-            pose.handRY = -0.06;
-            pose.handRZ = 0.04;
+            pose.handRY = 0.06;
+            pose.handRZ = -0.04;
             // Left support hand cups the pistol grip
             pose.armLX = lerp(pose.armLX, -1.24 - 0.10 * rec, 0.88);
-            pose.armLZ = lerp(pose.armLZ, 0.48, 0.88);
+            pose.armLZ = lerp(pose.armLZ, -0.48, 0.88);
             pose.elbowL = lerp(pose.elbowL, -0.96 - 0.10 * rec, 0.88);
             pose.handLX = 0.95;
-            pose.handLY = -0.35;
+            pose.handLY = 0.35;
         } else {
             // Tactical 45-degree low-ready carry while idle or moving
             const bob = Math.sin((p.walkCycle || 0) * 2) * 0.04;
-            pose.spineY = lerp(pose.spineY, -0.08, 0.65);
+            pose.spineY = lerp(pose.spineY, 0.08, 0.65);
             pose.armRX = lerp(pose.armRX, -0.84 + bob, 0.85);
-            pose.armRZ = lerp(pose.armRZ, -0.18, 0.85);
+            pose.armRZ = lerp(pose.armRZ, 0.18, 0.85);
             pose.elbowR = lerp(pose.elbowR, -0.82, 0.85);
             pose.handRX = 1.15;
-            pose.handRY = -0.12;
+            pose.handRY = 0.12;
             pose.armLX = lerp(pose.armLX, -0.78 - bob, 0.8);
-            pose.armLZ = lerp(pose.armLZ, 0.42, 0.8);
+            pose.armLZ = lerp(pose.armLZ, -0.42, 0.8);
             pose.elbowL = lerp(pose.elbowL, -1.12, 0.8);
             pose.handLX = 0.82;
-            pose.handLY = -0.28;
+            pose.handLY = 0.28;
         }
     } else if (p.weapon === 4 && !p.strike && !p.isBlocking) {
         if (aimState.bombAiming) {

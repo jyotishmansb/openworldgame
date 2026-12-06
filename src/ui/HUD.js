@@ -20,25 +20,25 @@ export function updateWeaponUI() {
         if (ui.btnAttackLbl) ui.btnAttackLbl.textContent = '✊ Punch';
         if (ui.btnAttackSub) ui.btnAttackSub.textContent = p.vehicle ? 'Honk / Ram' : 'Fast Combo';
         ui.btnWeaponLbl.textContent = '✊ Fists';
-        if (ui.btnWeaponSub) ui.btnWeaponSub.textContent = 'Melee • Q / 1-4';
+        if (ui.btnWeaponSub) ui.btnWeaponSub.textContent = 'Melee';
         if (ui.mBtnAttack) ui.mBtnAttack.textContent = '✊';
     } else if (p.weapon === 2) {
         if (ui.btnAttackLbl) ui.btnAttackLbl.textContent = '🏏 Whack';
         if (ui.btnAttackSub) ui.btnAttackSub.textContent = p.vehicle ? 'Honk / Ram' : 'Heavy Knockback';
         ui.btnWeaponLbl.textContent = '🏏 Lathi';
-        if (ui.btnWeaponSub) ui.btnWeaponSub.textContent = 'Heavy Melee • Q / 1-4';
+        if (ui.btnWeaponSub) ui.btnWeaponSub.textContent = 'Heavy Melee';
         if (ui.mBtnAttack) ui.mBtnAttack.textContent = '🏏';
     } else if (p.weapon === 3) {
         if (ui.btnAttackLbl) ui.btnAttackLbl.textContent = p.reloadTimer > 0 ? '🔄 Reload' : '🔫 Shoot';
         if (ui.btnAttackSub) ui.btnAttackSub.textContent = p.reloadTimer > 0 ? 'Reloading...' : `${p.magAmmo}/${p.ammoGun} [R]`;
-        ui.btnWeaponLbl.textContent = p.reloadTimer > 0 ? '🔄 Katta (Reload)' : '🔫 Katta';
+        ui.btnWeaponLbl.textContent = p.reloadTimer > 0 ? '🔄 Gun(Reload)' : '🔫 Gun';
         if (ui.btnWeaponSub) ui.btnWeaponSub.textContent = p.reloadTimer > 0 ? 'Reloading...' : `Ammo ${p.magAmmo}/${p.ammoGun} [R]`;
         if (ui.mBtnAttack) ui.mBtnAttack.textContent = '🔫';
     } else if (p.weapon === 4) {
-        if (ui.btnAttackLbl) ui.btnAttackLbl.textContent = '💣 Lob Bomb';
+        if (ui.btnAttackLbl) ui.btnAttackLbl.textContent = '💣 L Bomb';
         if (ui.btnAttackSub) ui.btnAttackSub.textContent = `BOMBS: ${p.ammoBomb}`;
-        ui.btnWeaponLbl.textContent = '💣 Petrol Bomb';
-        if (ui.btnWeaponSub) ui.btnWeaponSub.textContent = `Bombs: ${p.ammoBomb} • Q / 1-4`;
+        ui.btnWeaponLbl.textContent = '💣 Bomb';
+        if (ui.btnWeaponSub) ui.btnWeaponSub.textContent = `Bombs: ${p.ammoBomb}`;
         if (ui.mBtnAttack) ui.mBtnAttack.textContent = '💣';
     }
 }

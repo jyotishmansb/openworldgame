@@ -2,7 +2,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.164.1/build/three.m
 
 export const keys = {};
 export const joy = { active: false, dx: 0, dy: 0, id: null };
-export const camOrbit = { dragging: false, moved: 0, lastX: 0, lastY: 0, yaw: 0, pitch: 0.15, zoom: 1.0 };
+export const camOrbit = { dragging: false, moved: 0, lastX: 0, lastY: 0, yaw: 0, pitch: 0.15, zoom: 1.0, sensitivity: 0.0024, lastMouseAt: -99 };
 
 export const aimRaycaster = new THREE.Raycaster();
 export const aimPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -1.1);
@@ -13,6 +13,7 @@ export const aimState = {
     hasHit: false,
     worldX: 0, worldY: 1.1, worldZ: 0,
     yaw: Math.PI,
+    isAiming: false,
     holdingFire: false,
     holdingBomb: false,
     bombAiming: false,

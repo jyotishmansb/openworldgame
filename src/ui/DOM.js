@@ -132,7 +132,9 @@ export const ui = {
     closeMapBtn: document.getElementById('closeMapBtn'),
     touchJoyWrap: document.getElementById('touchJoyWrap'),
     joyBase: document.getElementById('joyBase'),
-    joyKnob: document.getElementById('joyKnob')
+    joyKnob: document.getElementById('joyKnob'),
+    gtaCrosshair: document.getElementById('gtaCrosshair'),
+    pointerLockHint: document.getElementById('pointerLockHint')
 };
 
 export const radarCtx = ui.radarCanvas.getContext('2d');

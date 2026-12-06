@@ -349,10 +349,18 @@ export function performGunAttack() {
     updateWeaponUI();
 
     const isDriving = !!p.vehicle;
+    const isPointerLocked = !!(engine.renderer && document.pointerLockElement === engine.renderer.domElement);
     if (!isDriving) {
-        const targetNpc = findSoftCombatTarget(p, 36);
-        if (targetNpc && Math.hypot(p.vx, p.vz) < 3.0) {
-            p.yaw = lerpAngle(p.yaw, Math.atan2(targetNpc.x - p.x, targetNpc.z - p.z), 0.72);
+        if (aimState.isAiming || isPointerLocked) {
+            const cam = engine.camera;
+            if (cam) {
+                p.yaw = Math.atan2(p.x - cam.position.x, p.z - cam.position.z);
+            }
+        } else {
+            const targetNpc = findSoftCombatTarget(p, 36);
+            if (targetNpc && Math.hypot(p.vx, p.vz) < 3.0) {
+                p.yaw = lerpAngle(p.yaw, Math.atan2(targetNpc.x - p.x, targetNpc.z - p.z), 0.72);
+            }
         }
     }
 
