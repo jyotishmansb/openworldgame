@@ -1580,15 +1580,28 @@ canvas#radarCanvas {
     }
 
     .hud-top {
-        grid-template-columns: 1fr auto;
+        grid-template-columns: 1fr;
         align-items: start;
+        justify-items: start;
         gap: 6px;
+    }
+
+    .hud-left {
+        display: none;
     }
 
     .hud-center {
         grid-column: 1 / -1;
-        order: -1;
-        max-width: calc(100vw - 104px);
+        order: 2;
+        justify-self: center;
+        width: 100%;
+        max-width: calc(100vw - 176px);
+        align-items: center;
+    }
+
+    .pill-row {
+        width: 100%;
+        justify-content: center;
     }
 
     #radarWrap {
@@ -1608,8 +1621,10 @@ canvas#radarCanvas {
     }
 
     .hud-right {
-        margin-right: 90px;
-        align-items: flex-end;
+        grid-column: 1;
+        grid-row: 1;
+        margin-right: 0;
+        align-items: flex-start;
     }
 
     #helpBtn {
@@ -1619,22 +1634,49 @@ canvas#radarCanvas {
     }
 
     .cash-val {
-        font-size: clamp(1.2rem, 4.5vw, 1.75rem);
+        font-size: 1.05rem;
     }
 
+    .panel.gta-stats,
     .gta-stats {
-        min-width: 120px;
+        position: fixed;
+        top: calc(4px + env(safe-area-inset-top));
+        left: calc(6px + env(safe-area-inset-left));
+        right: auto;
+        z-index: 25;
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        width: auto;
+        min-width: 0;
+        padding: 0;
         gap: 2px;
+    }
+
+    .cash-stars {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 2px;
+        width: auto;
+    }
+
+    .stars-wrap {
+        gap: 3px;
+        margin-bottom: 0;
     }
 
     .gta-stats .bar-block.hp-compact {
         width: auto;
         min-width: 0;
+        margin-top: 2px;
     }
 
     .gta-stats .bar-block.hp-compact .bar-lbl {
-        justify-content: flex-end;
-        gap: 6px;
+        justify-content: flex-start;
+        gap: 5px;
+        font-size: 9.5px;
+        margin-bottom: 0;
     }
 
     .gta-stats .bar-block.hp-compact .bar-track {
@@ -1642,7 +1684,7 @@ canvas#radarCanvas {
     }
 
     .star {
-        font-size: 13px;
+        font-size: 11px;
     }
 
     #paperHud,
@@ -1659,6 +1701,34 @@ canvas#radarCanvas {
         min-width: 185px;
         max-width: calc(100vw - 24px);
         padding: 7px 10px;
+    }
+
+    #toastFeed {
+        position: fixed;
+        top: calc(4px + env(safe-area-inset-top));
+        left: 0;
+        right: 0;
+        margin: 0 auto;
+        transform: none;
+        width: 100%;
+        max-width: calc(100vw - 168px);
+        align-items: center;
+        gap: 3px;
+        z-index: 26;
+    }
+
+    .toast {
+        font-size: 9px;
+        line-height: 1.2;
+        padding: 3px 8px;
+        border-radius: 7px;
+        border-left-width: 3px;
+    }
+
+    .status-pill {
+        font-size: 9.5px;
+        padding: 3px 8px;
+        text-align: center;
     }
 
     .full-map-card {
@@ -1709,36 +1779,69 @@ canvas#radarCanvas {
         top: 1px;
     }
 
-    /* Shift top-right stats left of the compact minimap */
+    /* Top-left wanted stars, money & health on mobile */
     .hud-top {
-        grid-template-columns: 1fr auto;
+        grid-template-columns: 1fr;
         align-items: start;
+        justify-items: start;
         gap: 6px;
     }
 
-    .hud-right {
-        margin-right: 94px;
-        align-items: flex-end;
+    .hud-left {
+        display: none;
     }
 
+    .hud-right {
+        grid-column: 1;
+        grid-row: 1;
+        margin-right: 0;
+        align-items: flex-start;
+    }
+
+    .panel.gta-stats,
     .gta-stats {
-        padding: 6px 10px;
-        min-width: 132px;
+        position: fixed;
+        top: calc(4px + env(safe-area-inset-top));
+        left: calc(6px + env(safe-area-inset-left));
+        right: auto;
+        z-index: 25;
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        width: auto;
+        padding: 0;
+        min-width: 0;
         gap: 2px;
     }
 
+    .cash-stars {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 2px;
+        width: auto;
+    }
+
+    .stars-wrap {
+        gap: 3px;
+        margin-bottom: 0;
+    }
+
     .cash-val {
-        font-size: 1.25rem;
+        font-size: 1.05rem;
     }
 
     .gta-stats .bar-block.hp-compact {
         width: auto;
         min-width: 0;
+        margin-top: 2px;
     }
 
     .gta-stats .bar-block.hp-compact .bar-lbl {
-        justify-content: flex-end;
-        gap: 6px;
+        justify-content: flex-start;
+        gap: 5px;
+        font-size: 9.5px;
+        margin-bottom: 0;
     }
 
     .gta-stats .bar-block.hp-compact .bar-track {
@@ -1746,11 +1849,11 @@ canvas#radarCanvas {
     }
 
     .star {
-        font-size: 13px;
+        font-size: 11px;
     }
 
     .bar-lbl {
-        font-size: 10px;
+        font-size: 9.5px;
     }
 
     .bar-track {
@@ -1759,7 +1862,16 @@ canvas#radarCanvas {
 
     .hud-center {
         grid-column: 1 / -1;
-        max-width: calc(100vw - 116px);
+        order: 2;
+        justify-self: center;
+        width: 100%;
+        max-width: calc(100vw - 176px);
+        align-items: center;
+    }
+
+    .pill-row {
+        width: 100%;
+        justify-content: center;
     }
 
     #paperHud,
@@ -1779,18 +1891,31 @@ canvas#radarCanvas {
     }
 
     .status-pill {
-        font-size: 11px;
-        padding: 4px 10px;
+        font-size: 9.5px;
+        padding: 3px 8px;
+        text-align: center;
     }
 
     #toastFeed {
-        top: calc(56px + env(safe-area-inset-top));
-        max-width: calc(100vw - 130px);
+        position: fixed;
+        top: calc(4px + env(safe-area-inset-top));
+        left: 0;
+        right: 0;
+        margin: 0 auto;
+        transform: none;
+        width: 100%;
+        max-width: calc(100vw - 168px);
+        align-items: center;
+        gap: 3px;
+        z-index: 26;
     }
 
     .toast {
-        font-size: 11px;
-        padding: 6px 12px;
+        font-size: 9px;
+        line-height: 1.2;
+        padding: 3px 8px;
+        border-radius: 7px;
+        border-left-width: 3px;
     }
 
     /* Mobile-only virtual joystick at bottom-right */
@@ -1865,10 +1990,6 @@ canvas#radarCanvas {
     #radarWrap {
         width: 78px;
         height: 78px;
-    }
-
-    .hud-right {
-        margin-right: 86px;
     }
 
     #joyBase {
