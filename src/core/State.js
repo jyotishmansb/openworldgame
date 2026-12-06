@@ -109,7 +109,7 @@ export const state = {
     waypointBeacon: null,
     lastKabzaPlot: null,
     bribeOffices: [],
-    bribeOfficeFees: { neta: 25000, babu: 12000 },
+    bribeOfficeFees: { neta: 2000, babu: 2000 },
     riverWaterMesh: null,
     riverWaterMat: null,
     westWaterMat: null,

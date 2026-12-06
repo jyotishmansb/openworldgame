@@ -37,8 +37,9 @@ body {
 
 #viewport {
     position: relative;
-    width: 100vw;
+    width: 100%;
     height: 100vh;
+    height: 100dvh;
     overflow: hidden;
 }
 
@@ -87,6 +88,7 @@ canvas#webglCanvas {
     display: flex;
     flex-direction: column;
     gap: 7px;
+    min-width: 0;
 }
 
 #pagerCard {
@@ -834,8 +836,8 @@ canvas#webglCanvas {
     background: #0b1120;
     border: 2px solid #334155;
     border-radius: 10px;
-    width: min(64vh, 520px);
-    height: min(64vh, 520px);
+    width: min(82vw, 56dvh, 520px);
+    height: min(82vw, 56dvh, 520px);
     max-width: 100%;
     cursor: crosshair;
     touch-action: none;
@@ -909,8 +911,8 @@ canvas#webglCanvas {
     background: #0f172a;
     border: 3px solid #facc15;
     border-radius: 16px;
-    padding: 22px 28px;
-    max-width: 420px;
+    padding: 20px 22px;
+    width: min(92vw, 420px);
     text-align: center;
     color: #f8fafc;
     box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65);
@@ -1572,17 +1574,106 @@ canvas#radarCanvas {
 }
 
 @media (max-width: 820px) {
+    #hud {
+        padding:
+            calc(8px + env(safe-area-inset-top)) calc(10px + env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) calc(10px + env(safe-area-inset-left));
+    }
+
     .hud-top {
-        grid-template-columns: 1fr 1fr;
+        grid-template-columns: 1fr auto;
+        align-items: start;
+        gap: 6px;
     }
 
     .hud-center {
         grid-column: 1 / -1;
         order: -1;
+        max-width: calc(100vw - 104px);
     }
 
-    .controls-hint {
+    #radarWrap {
+        position: fixed;
+        top: calc(8px + env(safe-area-inset-top));
+        right: calc(10px + env(safe-area-inset-right));
+        width: 82px;
+        height: 82px;
+        border: none;
+        box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+        z-index: 25;
+    }
+
+    .radar-north {
+        font-size: 9px;
+        top: 1px;
+    }
+
+    .hud-right {
+        margin-right: 90px;
+        align-items: flex-end;
+    }
+
+    #helpBtn {
+        top: calc(96px + env(safe-area-inset-top));
+        right: calc(10px + env(safe-area-inset-right));
+        bottom: auto;
+    }
+
+    .cash-val {
+        font-size: clamp(1.2rem, 4.5vw, 1.75rem);
+    }
+
+    .gta-stats {
+        min-width: 120px;
+        gap: 2px;
+    }
+
+    .gta-stats .bar-block.hp-compact {
+        width: auto;
+        min-width: 0;
+    }
+
+    .gta-stats .bar-block.hp-compact .bar-lbl {
+        justify-content: flex-end;
+        gap: 6px;
+    }
+
+    .gta-stats .bar-block.hp-compact .bar-track {
         display: none;
+    }
+
+    .star {
+        font-size: 13px;
+    }
+
+    #paperHud,
+    #sandHud {
+        min-width: 190px;
+        max-width: calc(100vw - 114px);
+        padding: 6px 8px;
+        font-size: 10px;
+    }
+
+    #kabzaHud {
+        right: calc(10px + env(safe-area-inset-right));
+        bottom: calc(158px + env(safe-area-inset-bottom));
+        min-width: 185px;
+        max-width: calc(100vw - 24px);
+        padding: 7px 10px;
+    }
+
+    .full-map-card {
+        padding: 12px 14px;
+        overflow-y: auto;
+    }
+
+    .modal-card {
+        padding: 16px 16px;
+        border-radius: 16px;
+    }
+
+    .controls-hint,
+    #bottomControlHint {
+        display: none !important;
     }
 
     .stats-grid {
@@ -1641,8 +1732,17 @@ canvas#radarCanvas {
     }
 
     .gta-stats .bar-block.hp-compact {
-        width: 78%;
-        min-width: 92px;
+        width: auto;
+        min-width: 0;
+    }
+
+    .gta-stats .bar-block.hp-compact .bar-lbl {
+        justify-content: flex-end;
+        gap: 6px;
+    }
+
+    .gta-stats .bar-block.hp-compact .bar-track {
+        display: none;
     }
 
     .star {
@@ -1693,11 +1793,12 @@ canvas#radarCanvas {
         padding: 6px 12px;
     }
 
-    /* Mobile-only virtual joystick at bottom-left */
+    /* Mobile-only virtual joystick at bottom-right */
     #touchJoyWrap {
         display: block;
         position: fixed;
-        left: calc(14px + env(safe-area-inset-left));
+        left: auto;
+        right: calc(14px + env(safe-area-inset-right));
         bottom: calc(14px + env(safe-area-inset-bottom));
         z-index: 30;
         touch-action: none;
@@ -1717,20 +1818,28 @@ canvas#radarCanvas {
         top: 28px;
     }
 
-    /* Mobile action buttons + compact weapon button at bottom-right */
+    /* Mobile action buttons + compact weapon button at bottom-left */
     .actions-bar {
         position: fixed;
-        right: calc(54px + env(safe-area-inset-right));
+        left: calc(12px + env(safe-area-inset-left));
+        right: auto;
         bottom: calc(12px + env(safe-area-inset-bottom));
         margin-right: 0;
         flex-direction: column;
-        align-items: flex-end;
+        align-items: flex-start;
         gap: 8px;
         z-index: 30;
     }
 
+    #helpBtn {
+        top: calc(100px + env(safe-area-inset-top));
+        right: calc(10px + env(safe-area-inset-right));
+        bottom: auto;
+    }
+
     #mobileActions {
         display: flex;
+        justify-content: flex-start;
     }
 
     .act-btn.weapon-modern {
@@ -1802,36 +1911,6 @@ canvas#radarCanvas {
     }
 }
 
-#gtaCrosshair {
-    display: none;
-    position: fixed;
-    left: 50%;
-    top: 50%;
-    width: 18px;
-    height: 18px;
-    transform: translate(-50%, -50%);
-    border: 2px solid rgba(255, 255, 255, 0.85);
-    border-radius: 50%;
-    box-shadow: 0 0 6px rgba(0, 0, 0, 0.75);
-    pointer-events: none;
-    z-index: 22;
-}
-
-#gtaCrosshair span {
-    position: absolute;
-    left: 50%;
-    top: 50%;
-    width: 4px;
-    height: 4px;
-    transform: translate(-50%, -50%);
-    border-radius: 50%;
-    background: #facc15;
-}
-
-#gtaCrosshair.visible {
-    display: block;
-}
-
 #pointerLockHint {
     display: none;
     position: fixed;
@@ -1858,7 +1937,6 @@ canvas#radarCanvas {
 @media (hover: none) and (pointer: coarse) {
 
     #pointerLockHint,
-    #gtaCrosshair,
     #bottomControlHint {
         display: none !important;
     }
@@ -2008,6 +2086,31 @@ canvas#radarCanvas {
 }
 
 @media (max-width: 520px) {
+    .hud-left {
+        max-width: calc(100vw - 110px);
+    }
+
+    #pagerCard {
+        padding: 6px 8px;
+    }
+
+    .pager-title {
+        font-size: 0.78rem;
+    }
+
+    .pager-desc {
+        font-size: 0.66rem;
+    }
+
+    .ticker-box {
+        height: 28px;
+    }
+
+    .ticker-tag {
+        font-size: 0.62rem;
+        padding: 0 7px;
+    }
+
     .gunda-menu {
         gap: 20px;
     }

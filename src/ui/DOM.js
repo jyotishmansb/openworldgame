@@ -87,7 +87,6 @@ export const ui = {
     btnWeaponLbl: document.getElementById('btnWeaponLbl'),
     btnWeaponSub: document.getElementById('btnWeaponSub'),
     mobileActions: document.getElementById('mobileActions'),
-    mBtnInteract: document.getElementById('mBtnInteract'),
     mBtnEnter: document.getElementById('mBtnEnter'),
     mBtnSprint: document.getElementById('mBtnSprint'),
     mBtnKick: document.getElementById('mBtnKick'),
@@ -133,7 +132,6 @@ export const ui = {
     touchJoyWrap: document.getElementById('touchJoyWrap'),
     joyBase: document.getElementById('joyBase'),
     joyKnob: document.getElementById('joyKnob'),
-    gtaCrosshair: document.getElementById('gtaCrosshair'),
     pointerLockHint: document.getElementById('pointerLockHint')
 };
 

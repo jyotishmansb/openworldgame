@@ -62,7 +62,7 @@ export function startNewCampaign() {
     state.heat = 0;
     state.stars = 0;
     state.bustedMeter = 0;
-    state.bribeOfficeFees = { neta: 25000, babu: 12000 };
+    state.bribeOfficeFees = { neta: 2000, babu: 2000 };
     if (state.destroyedShopIds) state.destroyedShopIds.clear();
     resetHaftaProgress();
     resetKabzaPlots();
@@ -196,11 +196,6 @@ function updatePointerLockUI() {
     }
     if (ui.pointerLockHint) {
         ui.pointerLockHint.classList.toggle('visible', isPlaying && !locked && !modalOpen && !_isTouchDevice());
-    }
-    if (ui.gtaCrosshair) {
-        const p = state.player;
-        const showAim = isPlaying && !p?.vehicle && !p?.aircraft && (aimState.isAiming || (locked && p?.weapon === 3));
-        ui.gtaCrosshair.classList.toggle('visible', !!showAim);
     }
 }
 
@@ -540,9 +535,6 @@ bindMobileHoldButton(ui.mBtnAttack, () => {
 bindMobileHoldButton(ui.mBtnKick, () => performKickAttack());
 bindMobileHoldButton(ui.mBtnSprint, () => { keys['ShiftLeft'] = true; }, () => { keys['ShiftLeft'] = false; });
 bindMobileHoldButton(ui.mBtnEnter, () => handleEnterExitVehicle());
-bindMobileHoldButton(ui.mBtnInteract, () => {
-    tryStreetPoliceBribe() || tryOfficeBribe() || tryStartKabza() || tryStartOrDeliverPaperLeak() || tryStartSandMining() || tryEatChaiSamosa() || tryCollectHafta();
-});
 bindMobileHoldButton(ui.mBtnClimb, () => { keys['Space'] = true; }, () => { keys['Space'] = false; });
 bindMobileHoldButton(ui.mBtnDesc, () => { keys['ShiftLeft'] = true; }, () => { keys['ShiftLeft'] = false; });
 
@@ -553,7 +545,7 @@ window.addEventListener('blur', () => {
     aimState.bombAiming = false;
     for (const k in keys) keys[k] = false;
     resetJoystick();
-    [ui.mBtnAttack, ui.mBtnKick, ui.mBtnSprint, ui.mBtnEnter, ui.mBtnInteract, ui.mBtnClimb, ui.mBtnDesc].forEach(b => {
+    [ui.mBtnAttack, ui.mBtnKick, ui.mBtnSprint, ui.mBtnEnter, ui.mBtnClimb, ui.mBtnDesc].forEach(b => {
         if (b) b.classList.remove('pressed');
     });
     camOrbit.dragging = false;

@@ -534,10 +534,7 @@ export function updateSandMining(dt) {
                 pillMsg = `🚚 HYDRAULIC UNLOADING AT DUMPYARD: ${Math.round(prog * 100)}%`;
                 if (prog >= 1.0) {
                     const frac = u.startLoad / 100;
-                    const basePay = Math.round(frac * 50000);
-                    const zeroSpillBonus = (!u.spilled && u.startLoad >= 90) ? 10000 : 0;
-                    const mafiaBonus = (v.mafiasEliminated || 0) > 0 ? 12000 : 0;
-                    const totalPay = basePay + zeroSpillBonus + mafiaBonus;
+                    const totalPay = 5000;
                     v.sandLoad = 0;
                     v.sandMissionActive = false;
                     v.hadSandRun = false;
@@ -559,11 +556,8 @@ export function updateSandMining(dt) {
                     state.stats.cashCollected += totalPay;
                     state.influence = clamp(state.influence + Math.round(8 + frac * 6), 0, 100);
                     sfx.tenderWin();
-                    const bonusParts = [];
-                    if (zeroSpillBonus > 0) bonusParts.push('₹10,000 Zero-Spill');
-                    if (mafiaBonus > 0) bonusParts.push('₹12,000 Mafia Wiped Out');
-                    const bonusStr = bonusParts.length ? ` (Incl. ${bonusParts.join(' + ')})` : '';
-                    showToast(`🏗️ DUMPYARD UNLOADED! +₹${totalPay.toLocaleString()}${bonusStr}!`, '#4ade80');
+                    const bonusStr = '';
+                    showToast(`🏗️ DUMPYARD UNLOADED! +₹${totalPay.toLocaleString()}!`, '#4ade80');
                     setNews(`SAND BLACK MARKET: Massive river sand shipment stockpiled at Industrial Dumpyard (+₹${totalPay.toLocaleString()})!`);
                     if (ui.kabzaResultModal) {
                         ui.kabzaResultTitle.textContent = '🏆 SAND DELIVERY COMPLETE!';

@@ -264,7 +264,7 @@ export function updatePlayerOnFoot(dt) {
     p.vz = _animDamp(p.vz, targetVz, velRate, dt);
 
     let turnDiff = 0;
-    const isAimingNow = aimState.isAiming || (p.weapon === 3 && p.gunAimTimer > 0);
+    const isAimingNow = aimState.isAiming;
     if (isAimingNow) {
         const camAimYaw = Math.atan2(camFwd.x, camFwd.z);
         turnDiff = normAngle(camAimYaw - p.yaw);

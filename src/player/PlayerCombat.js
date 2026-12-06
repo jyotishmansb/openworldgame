@@ -349,9 +349,8 @@ export function performGunAttack() {
     updateWeaponUI();
 
     const isDriving = !!p.vehicle;
-    const isPointerLocked = !!(engine.renderer && document.pointerLockElement === engine.renderer.domElement);
     if (!isDriving) {
-        if (aimState.isAiming || isPointerLocked) {
+        if (aimState.isAiming) {
             const cam = engine.camera;
             if (cam) {
                 p.yaw = Math.atan2(p.x - cam.position.x, p.z - cam.position.z);

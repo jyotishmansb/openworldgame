@@ -49,15 +49,67 @@ export function buildKabzaPlots(city) {
         { id: 5, name: 'Paschim Harbour Plot', x: -625, z: 10, y: 2.1 }
     ];
 
-    const dirtMat = new THREE.MeshLambertMaterial({ color: '#785a3c' });
+    // Procedural patchy dirt, gravel & dry-grass ground texture for vacant plots
+    const padCanvas = document.createElement('canvas');
+    padCanvas.width = 256;
+    padCanvas.height = 256;
+    const pCtx = padCanvas.getContext('2d');
+    pCtx.fillStyle = '#7c6246';
+    pCtx.fillRect(0, 0, 256, 256);
+    // Subtle organic earth patches
+    const patchColors = ['#6b5239', '#8c7050', '#635d3b', '#5e4934', '#947a5b'];
+    for (let i = 0; i < 90; i++) {
+        pCtx.fillStyle = patchColors[i % patchColors.length];
+        pCtx.globalAlpha = 0.28 + (i % 4) * 0.08;
+        const px = ((i * 73) % 256);
+        const py = ((i * 137) % 256);
+        const rx = 10 + (i % 5) * 7;
+        const ry = 8 + ((i * 3) % 5) * 6;
+        pCtx.beginPath();
+        pCtx.ellipse(px, py, rx, ry, (i % 6) * 0.5, 0, Math.PI * 2);
+        pCtx.fill();
+    }
+    // Fine gravel & pebble speckles
+    for (let i = 0; i < 420; i++) {
+        pCtx.fillStyle = (i % 3 === 0) ? '#a8957c' : ((i % 3 === 1) ? '#4b3b2b' : '#73705a');
+        pCtx.globalAlpha = 0.45;
+        const gx = ((i * 53 + 17) % 256);
+        const gy = ((i * 97 + 31) % 256);
+        const sz = 1 + (i % 3);
+        pCtx.fillRect(gx, gy, sz, sz);
+    }
+    pCtx.globalAlpha = 1;
+    // Worn dirt footpath hint toward center
+    pCtx.strokeStyle = 'rgba(155, 130, 98, 0.32)';
+    pCtx.lineWidth = 18;
+    pCtx.beginPath();
+    pCtx.moveTo(128, 256);
+    pCtx.quadraticCurveTo(132, 190, 128, 128);
+    pCtx.stroke();
+
+    const dirtTex = new THREE.CanvasTexture(padCanvas);
+    dirtTex.wrapS = THREE.RepeatWrapping;
+    dirtTex.wrapT = THREE.RepeatWrapping;
+
+    const dirtMat = new THREE.MeshLambertMaterial({ map: dirtTex });
+    const curbMat = new THREE.MeshLambertMaterial({ color: '#94a3b8' });
     const brickMat = new THREE.MeshLambertMaterial({ color: '#b91c1c' });
+    const brickAltMat = new THREE.MeshLambertMaterial({ color: '#9a3412' });
     const brickUpperMat = new THREE.MeshLambertMaterial({ color: '#dc2626' });
     const capMat = new THREE.MeshLambertMaterial({ color: '#cbd5e1' });
     const crackMat = new THREE.MeshBasicMaterial({ color: '#1e1b18' });
     const debrisMat = new THREE.MeshLambertMaterial({ color: '#7f1d1d' });
     const gateMat = new THREE.MeshLambertMaterial({ color: '#1e293b' });
     const gateGoldMat = new THREE.MeshLambertMaterial({ color: '#facc15' });
-    const weedMat = new THREE.MeshLambertMaterial({ color: '#657c3a' });
+    const weedMat = new THREE.MeshLambertMaterial({ color: '#5f7a38' });
+    const weedDryMat = new THREE.MeshLambertMaterial({ color: '#7c8b3c' });
+    const weedDarkMat = new THREE.MeshLambertMaterial({ color: '#3f5a26' });
+    const woodMat = new THREE.MeshLambertMaterial({ color: '#784e28' });
+    const sandMat = new THREE.MeshLambertMaterial({ color: '#d4b483' });
+    const sackMat = new THREE.MeshLambertMaterial({ color: '#cbd5e1' });
+    const sackBandMat = new THREE.MeshLambertMaterial({ color: '#b45309' });
+    const rustMat = new THREE.MeshLambertMaterial({ color: '#7c4a32' });
+    const rockMat = new THREE.MeshLambertMaterial({ color: '#64748b' });
 
     const wallDefs = [
         { idx: 0, lx: -5.75, lz: -11.5, len: 11.0, axis: 'x' },
@@ -80,7 +132,47 @@ export function buildKabzaPlots(city) {
         pad.position.y = 0.04;
         grp.add(pad);
 
-        // Corner markers & boundary tape
+        // Raised concrete curb border around the plot (open at south entrance)
+        const curbN = new THREE.Mesh(new THREE.BoxGeometry(26.4, 0.22, 0.45), curbMat);
+        curbN.position.set(0, 0.11, -12.9);
+        const curbW = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.22, 26.2), curbMat);
+        curbW.position.set(-12.9, 0.11, 0);
+        const curbE = curbW.clone(); curbE.position.x = 12.9;
+        const curbSW = new THREE.Mesh(new THREE.BoxGeometry(10.2, 0.22, 0.45), curbMat);
+        curbSW.position.set(-8.0, 0.11, 12.9);
+        const curbSE = curbSW.clone(); curbSE.position.x = 8.0;
+        grp.add(curbN, curbW, curbE, curbSW, curbSE);
+
+        // Vacant-lot boundary stones & weathered notice post (visible before construction)
+        const vacantPropsGrp = new THREE.Group();
+        [[-12.2, -12.2], [12.2, -12.2], [-12.2, 12.2], [12.2, 12.2]].forEach(([bx, bz]) => {
+            const stone = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.72, 0.45), curbMat);
+            stone.position.set(bx, 0.36, bz);
+            const capTop = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.12, 0.5), brickMat);
+            capTop.position.set(bx, 0.76, bz);
+            vacantPropsGrp.add(stone, capTop);
+        });
+        // Small weathered notice sign post near south-west entrance
+        const postPole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 1.85, 6), rustMat);
+        postPole.position.set(-3.8, 0.92, 11.4);
+        const postBoard = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.72, 0.08), woodMat);
+        postBoard.position.set(-3.8, 1.62, 11.4);
+        postBoard.rotation.y = 0.18;
+        const postPlate = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.54, 0.09), gateGoldMat);
+        postPlate.position.set(-3.8, 1.62, 11.4);
+        postPlate.rotation.y = 0.18;
+        // Rusted scrap tin sheet & concrete pipe in back-left corner
+        const tinSheet = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.08, 1.4), rustMat);
+        tinSheet.position.set(-8.4, 0.16, -8.2);
+        tinSheet.rotation.set(0.08, 0.42, -0.06);
+        const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 2.2, 10), curbMat);
+        pipe.rotation.z = Math.PI / 2;
+        pipe.rotation.y = 0.35;
+        pipe.position.set(-7.6, 0.34, -6.4);
+        vacantPropsGrp.add(postPole, postBoard, postPlate, tinSheet, pipe);
+        grp.add(vacantPropsGrp);
+
+        // Corner markers & boundary tape (shown during construction)
         const cornersGrp = new THREE.Group();
         [[-12.2, -12.2], [12.2, -12.2], [-12.2, 12.2], [12.2, 12.2]].forEach(([px, pz]) => {
             const post = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.2, 2.3, 6), mats.hazard);
@@ -96,27 +188,93 @@ export function buildKabzaPlots(city) {
         cornersGrp.add(tapeN, tapeS, tapeW, tapeE);
         grp.add(cornersGrp);
 
-        // Material stacks (cover spots inside plot)
-        const brickPile = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.2, 1.8), brickMat);
-        brickPile.position.set(-5.5, 0.6, 4.2);
-        const cementBags = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.95, 1.6), mats.concrete);
-        cementBags.position.set(5.5, 0.48, -4.0);
-        grp.add(brickPile, cementBags);
+        // Material stacks (detailed cover spots inside plot)
+        const brickStackGrp = new THREE.Group();
+        brickStackGrp.position.set(-5.5, 0, 4.2);
+        const pallet1 = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.14, 2.0), woodMat);
+        pallet1.position.y = 0.07;
+        const brickTier1 = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.52, 1.75), brickMat);
+        brickTier1.position.y = 0.4;
+        const brickTier2 = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.48, 1.55), brickAltMat);
+        brickTier2.position.set(-0.1, 0.9, 0);
+        const brickTier3 = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.36, 1.1), brickUpperMat);
+        brickTier3.position.set(-0.35, 1.32, 0.12);
+        const looseBrick = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.18, 0.24), brickMat);
+        looseBrick.position.set(1.55, 0.09, 0.65);
+        looseBrick.rotation.y = 0.55;
+        brickStackGrp.add(pallet1, brickTier1, brickTier2, brickTier3, looseBrick);
 
-        const ring = new THREE.Mesh(
-            new THREE.RingGeometry(8.5, 10.0, 24),
-            new THREE.MeshBasicMaterial({ color: '#facc15', side: THREE.DoubleSide })
+        const cementStackGrp = new THREE.Group();
+        cementStackGrp.position.set(5.5, 0, -4.0);
+        const pallet2 = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.14, 1.8), woodMat);
+        pallet2.position.y = 0.07;
+        for (let bi = 0; bi < 4; bi++) {
+            const bag = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.26, 0.68), sackMat);
+            bag.position.set((bi % 2 === 0 ? -0.52 : 0.52), 0.27 + Math.floor(bi / 2) * 0.27, 0.28);
+            bag.rotation.y = (bi % 2 === 0 ? 0.05 : -0.06);
+            const band = new THREE.Mesh(new THREE.BoxGeometry(1.07, 0.08, 0.32), sackBandMat);
+            band.position.copy(bag.position);
+            cementStackGrp.add(bag, band);
+        }
+        const sandHeap = new THREE.Mesh(new THREE.ConeGeometry(1.35, 0.95, 9), sandMat);
+        sandHeap.position.set(0.3, 0.47, -1.15);
+        cementStackGrp.add(pallet2, sandHeap);
+        grp.add(brickStackGrp, cementStackGrp);
+
+        const ring = new THREE.Group();
+        const outerRing = new THREE.Mesh(
+            new THREE.RingGeometry(8.9, 9.8, 32),
+            new THREE.MeshBasicMaterial({ color: '#facc15', side: THREE.DoubleSide, transparent: true, opacity: 0.78 })
         );
-        ring.rotation.x = -Math.PI / 2;
-        ring.position.y = 0.12;
+        outerRing.rotation.x = -Math.PI / 2;
+        outerRing.position.y = 0.1;
+        const innerRing = new THREE.Mesh(
+            new THREE.RingGeometry(7.9, 8.25, 32),
+            new THREE.MeshBasicMaterial({ color: '#fde047', side: THREE.DoubleSide, transparent: true, opacity: 0.45 })
+        );
+        innerRing.rotation.x = -Math.PI / 2;
+        innerRing.position.y = 0.09;
+        ring.add(outerRing, innerRing);
         grp.add(ring);
 
+        // Organic wild grass tufts, thorny bushes & scattered rubble
         const weedsGrp = new THREE.Group();
-        for (let wi = 0; wi < 8; wi++) {
-            const wMesh = new THREE.Mesh(new THREE.ConeGeometry(0.6, 1.2, 5), weedMat);
-            wMesh.position.set(Math.cos(wi * 0.8) * 5.0, 0.6, Math.sin(wi * 0.8) * 5.0);
-            weedsGrp.add(wMesh);
-        }
+        const weedSpots = [
+            [-9.5, -3.2, 1.15], [-9.2, 2.8, 0.95], [-8.8, 8.4, 1.25], [-4.2, -9.2, 1.05],
+            [2.4, -9.5, 1.2], [8.8, -8.5, 1.1], [9.4, -1.2, 0.9], [9.1, 4.8, 1.25],
+            [7.8, 8.9, 1.0], [-2.5, 8.6, 0.85], [3.6, 7.8, 0.95], [-6.8, -1.5, 0.8],
+            [1.8, 2.2, 0.75], [-1.9, -4.8, 0.85]
+        ];
+        const weedMats = [weedMat, weedDryMat, weedDarkMat];
+        weedSpots.forEach(([wx, wz, sc], wi) => {
+            const clump = new THREE.Group();
+            clump.position.set(wx, 0.04, wz);
+            for (let t = 0; t < 3; t++) {
+                const blade = new THREE.Mesh(
+                    new THREE.ConeGeometry(0.32 * sc, (0.75 + (t % 2) * 0.35) * sc, 5),
+                    weedMats[(wi + t) % weedMats.length]
+                );
+                blade.position.set((t - 1) * 0.26 * sc, 0.38 * sc, ((t % 2) - 0.5) * 0.24 * sc);
+                blade.rotation.z = (t - 1) * 0.22;
+                blade.rotation.x = ((wi + t) % 2 === 0 ? 0.14 : -0.14);
+                clump.add(blade);
+            }
+            if (wi % 3 === 0) {
+                const bush = new THREE.Mesh(new THREE.DodecahedronGeometry(0.48 * sc, 0), weedMats[wi % 2]);
+                bush.position.set(0, 0.36 * sc, 0);
+                bush.scale.set(1.2, 0.78, 1.1);
+                clump.add(bush);
+            }
+            weedsGrp.add(clump);
+        });
+        // Scattered concrete rubble & rocks
+        [[-10.1, 5.5, 0.32], [10.2, -6.2, 0.28], [6.4, 9.6, 0.36], [-5.2, -10.0, 0.26], [3.2, -6.8, 0.24]].forEach(([rx, rz, rs], ri) => {
+            const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(rs, 0), rockMat);
+            rock.position.set(rx, rs * 0.55, rz);
+            rock.rotation.set(ri * 0.7, ri * 1.1, 0.3);
+            rock.scale.set(1.3, 0.7, 1.0);
+            weedsGrp.add(rock);
+        });
         grp.add(weedsGrp);
 
         // Stage 2: Perimeter foundation plinth + corner pillars
@@ -230,6 +388,7 @@ export function buildKabzaPlots(city) {
             grp,
             ring,
             sign,
+            vacantPropsGrp,
             cornersGrp,
             weedsGrp,
             foundationGrp,
@@ -323,6 +482,7 @@ export function setKabzaPlotStageVisuals(plot, progPct) {
     }
 
     plot.ring.visible = !plot.unlocked && progPct < 5;
+    if (plot.vacantPropsGrp) plot.vacantPropsGrp.visible = !plot.unlocked && progPct < 5;
     const isMissionActiveOnPlot = !!(state.kabza && state.kabza.plot === plot);
     if (plot.sign) plot.sign.visible = !isMissionActiveOnPlot && progPct < 90 && !plot.unlocked;
 }
