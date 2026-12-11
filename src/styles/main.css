@@ -2018,9 +2018,11 @@ canvas#radarCanvas {
         right: auto;
         bottom: calc(12px + env(safe-area-inset-bottom));
         margin-right: 0;
-        flex-direction: column;
-        align-items: flex-start;
-        gap: 8px;
+        flex-direction: row;
+        flex-wrap: wrap;
+        align-items: center;
+        max-width: calc(100vw - 165px);
+        gap: 6px;
         z-index: 30;
     }
 
@@ -2046,12 +2048,19 @@ canvas#radarCanvas {
     #mobileActions {
         display: flex;
         justify-content: flex-start;
+        max-width: none;
+        gap: 6px;
     }
 
     .act-btn.weapon-modern {
-        padding: 6px 11px;
+        height: 40px;
+        padding: 4px 9px;
         border-radius: 12px;
+        background: rgba(15, 23, 42, 0.55);
+        border: 1px solid rgba(255, 255, 255, 0.22);
         gap: 6px;
+        text-align: left;
+        white-space: nowrap;
     }
 
     .act-btn.weapon-modern .act-k {
@@ -2109,7 +2118,7 @@ canvas#radarCanvas {
     }
 
     #mobileActions {
-        max-width: 220px;
+        max-width: none;
     }
 }
 
