@@ -3,7 +3,7 @@ import { dist2D } from '../utils/Math.js';
 import { ui } from './DOM.js';
 import { showToast } from './Notifications.js';
 import { renderRadar, clearCustomWaypoint } from './Map.js';
-import { state } from '../core/State.js';
+import { engine, state } from '../core/State.js';
 
 let _lastWeaponKey = '';
 let _lastCash = -1;
@@ -180,7 +180,8 @@ export function syncHUD() {
         showToast(`📍 Arrived at ${state.customWaypoint.label}!`, '#ec4899');
         clearCustomWaypoint();
     }
-    if (state.time - _lastRadarTime >= 0.055 || state.time < _lastRadarTime) {
+    const radarInterval = engine.isMobileTouch ? 0.11 : 0.055;
+    if (state.time - _lastRadarTime >= radarInterval || state.time < _lastRadarTime) {
         _lastRadarTime = state.time;
         renderRadar(
             p.aircraft ? p.aircraft.x : (p.vehicle ? p.vehicle.x : p.x),

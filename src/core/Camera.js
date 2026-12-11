@@ -78,6 +78,13 @@ export function updateCamera(dt, px, py, pz) {
         engine.outerSeaMat.uniforms.uTime.value = state.time;
         engine.outerSeaMat.uniforms.uCamPos.value.copy(camera.position);
     }
+    if (engine.isMobileTouch) {
+        const targetFar = (p && p.aircraft) ? 2200 : 1400;
+        if (camera.far !== targetFar) {
+            camera.far = targetFar;
+            camera.updateProjectionMatrix();
+        }
+    }
     if (engine.scene && engine.scene.fog) {
         const targetFog = (p && p.aircraft) ? 0.00078 : 0.00145;
         engine.scene.fog.density = lerp(engine.scene.fog.density, targetFog, Math.min(1, dt * 2.5));

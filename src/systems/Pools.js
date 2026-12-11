@@ -49,6 +49,7 @@ export function acquireCashNoteMesh() {
 }
 
 export function spawnBurst(x, y, z, color, count = 10, spd = 9, life = 0.55) {
+    if (engine.isMobileTouch) count = Math.max(1, Math.ceil(count * 0.5));
     for (let i = 0; i < count; i++) {
         if (state.particles.length > 140) {
             const old = state.particles.shift();

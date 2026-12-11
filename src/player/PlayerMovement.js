@@ -363,6 +363,17 @@ export function updatePlayerOnFoot(dt) {
 
     p.rig.root.position.set(p.x, p.y, p.z);
     p.rig.root.rotation.y = p.yaw;
+    if (engine.playerShadowMesh) {
+        const sh = engine.playerShadowMesh;
+        const vis = !p.vehicle && !p.aircraft && (!p.rig || p.rig.root.visible);
+        sh.visible = vis;
+        if (vis) {
+            const hAbove = Math.max(0, p.y - surf.h);
+            const sc = clamp(1 - hAbove * 0.08, 0.35, 1.0);
+            sh.position.set(p.x, surf.h + 0.035, p.z);
+            sh.scale.set(sc, 1, sc);
+        }
+    }
     if (p.rig.lathiMesh) p.rig.lathiMesh.visible = (p.weapon === 2);
 
     const spd = Math.hypot(p.vx, p.vz);

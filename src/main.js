@@ -602,7 +602,7 @@ function handleViewportResize() {
     camera.updateProjectionMatrix();
     const isMobileTouch = !!(window.matchMedia && window.matchMedia('(hover: none) and (pointer: coarse)').matches);
     renderer.setSize(w, h);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobileTouch ? 1.75 : 1.25));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobileTouch ? 1.3 : 1.25));
 }
 window.addEventListener('resize', handleViewportResize);
 window.addEventListener('orientationchange', () => {

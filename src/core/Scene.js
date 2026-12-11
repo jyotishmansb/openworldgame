@@ -7,16 +7,16 @@ import { makeGroundTexture, makeHazardTexture, makeTruckBackTexture } from '../u
 export function initThree() {
     const isMobileTouch = !!(window.matchMedia && window.matchMedia('(hover: none) and (pointer: coarse)').matches);
     const renderer = new THREE.WebGLRenderer({ canvas: webglCanvas, antialias: !isMobileTouch, powerPreference: 'high-performance' });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobileTouch ? 1.75 : 1.25));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobileTouch ? 1.3 : 1.25));
     renderer.setSize(window.innerWidth, window.innerHeight);
-    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.enabled = !isMobileTouch;
     renderer.shadowMap.type = THREE.PCFShadowMap;
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color('#cbe7f8');
     scene.fog = new THREE.FogExp2('#cbe7f8', 0.00145);
 
-    const camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerHeight, 0.4, 3200);
+    const camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerHeight, 0.4, isMobileTouch ? 1400 : 3200);
 
     // Gradient sky dome (warm luminous horizon -> crisp mid-sky -> deep zenith)
     const skyR = 2600;
@@ -163,7 +163,7 @@ export function initThree() {
 
     const sunLight = new THREE.DirectionalLight('#ffd7a0', 2.38);
     sunLight.position.set(65, 92, 52);
-    sunLight.castShadow = true;
+    sunLight.castShadow = !isMobileTouch;
     sunLight.shadow.mapSize.width = 512;
     sunLight.shadow.mapSize.height = 512;
     sunLight.shadow.camera.near = 10;
@@ -305,7 +305,20 @@ export function initThree() {
     muzzleFlashMesh.visible = false;
     scene.add(muzzleFlashMesh);
 
+    let playerShadowMesh = null;
+    if (isMobileTouch) {
+        const shGeo = new THREE.CircleGeometry(0.62, 16);
+        shGeo.rotateX(-Math.PI / 2);
+        playerShadowMesh = new THREE.Mesh(
+            shGeo,
+            new THREE.MeshBasicMaterial({ color: '#000000', transparent: true, opacity: 0.36, depthWrite: false })
+        );
+        playerShadowMesh.position.set(0, 0.035, 0);
+        scene.add(playerShadowMesh);
+    }
+
     Object.assign(engine, {
+        isMobileTouch, playerShadowMesh,
         renderer, scene, camera, sunLight, skyDome, outerSea, outerSeaMat, geos, mats, truckBackTex,
         aimReticleGroup, aimReticleRing, aimReticleDot, aimLaserLine,
         bombArcLine, bombLandingRing, muzzleFlashMesh

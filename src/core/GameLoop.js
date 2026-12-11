@@ -64,6 +64,9 @@ export function updateSimulation(dt) {
         updatePlayerDriving(dt, p.vehicle);
     }
     updateAllAircraft(dt);
+    if (engine.playerShadowMesh && (p.vehicle || p.aircraft)) {
+        engine.playerShadowMesh.visible = false;
+    }
 
     const px = p.aircraft ? p.aircraft.x : (p.vehicle ? p.vehicle.x : p.x);
     const py = p.aircraft ? p.aircraft.y : (p.vehicle ? p.vehicle.y : p.y);
