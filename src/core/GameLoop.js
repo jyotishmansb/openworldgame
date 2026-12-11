@@ -1,5 +1,5 @@
 import { COSTS, IDLE_NEWS, RIVER_WATER_Y } from '../config/constants.js';
-import { lerp, dist2D, pick } from '../utils/Math.js';
+import { lerp, dist2D, pick, rand } from '../utils/Math.js';
 import { sfx } from '../systems/Audio.js';
 import { ui } from '../ui/DOM.js';
 import { showToast, setNews } from '../ui/Notifications.js';
@@ -48,6 +48,20 @@ export function updateSimulation(dt) {
     if (state.newsTimer <= 0) setNews(pick(IDLE_NEWS));
 
     const p = state.player;
+    if (state.mode === 'PLAYING' && !state.kabza && !state.paperLeak && !(p.vehicle && p.vehicle.sandMissionActive) && !state.mission && !p.aircraft && !p._trainHitKill) {
+        if (state._missionHintCd === undefined) state._missionHintCd = 18;
+        state._missionHintCd -= dt;
+        if (state._missionHintCd <= 0) {
+            state._missionHintCd = rand(28, 40);
+            if (!ui.toast || !ui.toast.classList.contains('visible')) {
+                showToast(pick([
+                    '🖨️ Go to Printing Press to do Paper Leak',
+                    '🏚️ Go to Vacant Plot to do Land Grab',
+                    '⏳ Go to JCB in beach with Dumper Truck to do Sand Theft'
+                ]), '#facc15');
+            }
+        }
+    }
     p.attackCd = Math.max(0, p.attackCd - dt);
     p.attackAnim = Math.max(0, p.attackAnim - dt);
     p.shootCd = Math.max(0, (p.shootCd || 0) - dt);
