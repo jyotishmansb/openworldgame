@@ -3,9 +3,11 @@ import { WORLD_WEST, WORLD_EAST, WORLD_HALF } from '../config/constants.js';
 import { clamp, lerp, normAngle, lerpAngle } from '../utils/Math.js';
 import { sfx } from '../systems/Audio.js';
 import { ui } from '../ui/DOM.js';
-import { showToast } from '../ui/Notifications.js';
+import { showToast, spawnComicPopup } from '../ui/Notifications.js';
+import { spawnBurst } from '../systems/Pools.js';
+import { damagePlayer, triggerRecovery } from '../police/WantedSystem.js';
 import { updateWeaponUI } from '../ui/HUD.js';
-import { pushOutOfBuildings, sampleFlyoverSurface } from '../systems/Collision.js';
+import { pushOutOfBuildings, pushOutOfVehicles, sampleFlyoverSurface } from '../systems/Collision.js';
 import { deployParachute } from '../entities/VehicleManager.js';
 import {
     resolveCombatStrikeHit,
@@ -150,6 +152,26 @@ export function updatePlayerOnFoot(dt) {
     if (p.comboTimer > 0) p.comboTimer = Math.max(0, p.comboTimer - dt);
     if (p.parryTimer > 0) p.parryTimer = Math.max(0, p.parryTimer - dt);
     if (p.counterReadyTimer > 0) p.counterReadyTimer = Math.max(0, p.counterReadyTimer - dt);
+    if (p._trainHitKill) {
+        p._trainHitTimer = (p._trainHitTimer || 0) + dt;
+        p.vy -= 26 * dt;
+        p.x = clamp(p.x + p.vx * dt, WORLD_WEST + 6, WORLD_EAST - 6);
+        p.z = clamp(p.z + p.vz * dt, -WORLD_HALF + 6, WORLD_HALF - 6);
+        const surf = sampleFlyoverSurface(p.x, p.z, p.y);
+        p.y += p.vy * dt;
+        if (p.rig && p.rig.root) {
+            p.rig.root.position.set(p.x, Math.max(surf.h, p.y), p.z);
+            p.rig.root.rotation.x += 7.5 * dt;
+            p.rig.root.rotation.z += 5.5 * dt;
+        }
+        if ((p.y <= surf.h && p._trainHitTimer > 0.25) || p._trainHitTimer >= 1.35) {
+            p.y = surf.h;
+            p._trainHitKill = false;
+            if (p.rig && p.rig.root) p.rig.root.rotation.set(0, p.yaw, 0);
+            triggerRecovery('WASTED');
+        }
+        return;
+    }
     if (p.dodgeTimer > 0) p.dodgeTimer = Math.max(0, p.dodgeTimer - dt);
     if (p.invuln > 0) p.invuln = Math.max(0, p.invuln - dt);
     if (p.hp > 0 && p.hp < p.maxHp && ((state.time || 0) - (p.lastHurtAt || -99)) > 5.0) {
@@ -284,14 +306,18 @@ export function updatePlayerOnFoot(dt) {
     p.x = clamp(p.x + p.vx * dt, WORLD_WEST + 6, WORLD_EAST - 6);
     p.z = clamp(p.z + p.vz * dt, -WORLD_HALF + 6, WORLD_HALF - 6);
     pushOutOfBuildings(p, 0.75, false);
+    pushOutOfVehicles(p, 0.55);
 
     const surf = sampleFlyoverSurface(p.x, p.z, p.y);
+    if (surf.onTower) p._fellFromTower = true;
     if (keys['Space'] && p.y <= surf.h + 0.16 && !p.parachute && p.vy <= 0.1) {
         p.vy = 9.8;
         p.y = surf.h + 0.2;
+        p._peakFallY = p.y;
     }
     if (p.y > surf.h + 0.15) {
-        if (!p.parachute && p.y > surf.h + 10.0 && p.vy < -8.0) {
+        p._peakFallY = Math.max(p._peakFallY ?? p.y, p.y);
+        if (!p.parachute && !p._fellFromTower && p.y > surf.h + 10.0 && p.vy < -8.0) {
             deployParachute(p);
             showToast('🪂 Auto-Parachute Deployed!', '#facc15');
         }
@@ -313,7 +339,22 @@ export function updatePlayerOnFoot(dt) {
             p.parachute = false;
             if (p.parachuteMesh) p.parachuteMesh.visible = false;
             showToast('🪂 Landed safely!', '#4ade80');
+        } else if (p._fellFromTower) {
+            const fallDist = (p._peakFallY ?? surf.h) - surf.h;
+            if (fallDist > 5.0) {
+                const rawDmg = Math.round(clamp((fallDist - 4.0) * 5.2, 24, 150));
+                const hpBefore = p.hp;
+                damagePlayer(rawDmg);
+                const actualLoss = Math.max(1, Math.round(hpBefore - p.hp));
+                sfx.crash(false);
+                state.shake = Math.max(state.shake, 0.45);
+                spawnBurst(p.x, surf.h + 0.3, p.z, '#94a3b8', 10, 8, 0.35);
+                spawnComicPopup(p.x, surf.h + 2.2, p.z, `💥 -${actualLoss} HP FALL!`, '#ef4444');
+                showToast(`🤕 Hard fall from tower! -${actualLoss} HP`, '#ef4444');
+            }
         }
+        p._peakFallY = surf.h;
+        if (!surf.onTower) p._fellFromTower = false;
         p.y = surf.h; p.vy = 0;
     }
 

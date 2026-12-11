@@ -56,7 +56,7 @@ export const state = {
     freeRoam: false,
     won: false,
     time: 0,
-    cash: 3000,
+    cash: 0,
     influence: 0,
     heat: 0,
     stars: 0,
@@ -67,7 +67,7 @@ export const state = {
     bustedMeter: 0,
 
     stats: {
-        vehiclesStolen: 0, peopleBeaten: 0, cashCollected: 3000, bribesPaid: 0,
+        vehiclesStolen: 0, peopleBeaten: 0, cashCollected: 0, bribesPaid: 0,
         tendersFixed: 0, peakStars: 0, stuntsLanded: 0,
         timesHospitalized: 0, timesWasted: 0, timesBusted: 0
     },
@@ -120,6 +120,11 @@ export const state = {
     airportPos: null,
     atcRadar: null,
     airportMission: null,
+    towerSurfaces: [],
+    towerWalls: [],
+    westTrain: null,
+    westSkyscraper: null,
+    westTower: null,
 
     // Dynamic entities
     player: null,

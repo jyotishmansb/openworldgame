@@ -222,6 +222,7 @@ export function renderRadar(px, pz, pyaw) {
         }
     }
 
+    const sandMissionActive = !!(state.player && state.player.vehicle && state.player.vehicle.kind === 'tipper' && state.player.vehicle.sandMissionActive);
     if (state.sandDumpyard) {
         const dy = state.sandDumpyard;
         let dx = toX(dy.x) - cx, dz = toY(dy.z) - cy;
@@ -232,11 +233,13 @@ export function renderRadar(px, pz, pyaw) {
             dz = (dz / dDist) * maxR;
         }
         if (carryingSand || dDist < cx - 5) {
-            const blink = Math.sin(state.time * 8) > 0;
-            const rSize = (carryingSand ? 5.6 : 4.4) + Math.sin(state.time * 8) * 1.4;
+            const blink = sandMissionActive && Math.sin(state.time * 8) > 0;
+            const rSize = sandMissionActive
+                ? ((carryingSand ? 5.6 : 4.4) + Math.sin(state.time * 8) * 1.4)
+                : 4.2;
             radarCtx.fillStyle = blink ? '#facc15' : '#f97316';
-            radarCtx.strokeStyle = blink ? '#ffffff' : '#0f172a';
-            radarCtx.lineWidth = carryingSand ? 2.0 : 1.6;
+            radarCtx.strokeStyle = sandMissionActive ? (blink ? '#ffffff' : '#0f172a') : '#ffffff';
+            radarCtx.lineWidth = carryingSand ? 2.0 : (sandMissionActive ? 1.6 : 1.2);
             radarCtx.fillRect(cx + dx - rSize, cy + dz - rSize, rSize * 2, rSize * 2);
             radarCtx.strokeRect(cx + dx - rSize, cy + dz - rSize, rSize * 2, rSize * 2);
         }

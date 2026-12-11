@@ -21,25 +21,21 @@ export function updateWeaponUI() {
         if (ui.btnAttackSub) ui.btnAttackSub.textContent = p.vehicle ? 'Honk / Ram' : 'Fast Combo';
         ui.btnWeaponLbl.textContent = '✊ Fists';
         if (ui.btnWeaponSub) ui.btnWeaponSub.textContent = 'Melee';
-        if (ui.mBtnAttack) ui.mBtnAttack.textContent = '✊';
     } else if (p.weapon === 2) {
         if (ui.btnAttackLbl) ui.btnAttackLbl.textContent = '🏏 Whack';
         if (ui.btnAttackSub) ui.btnAttackSub.textContent = p.vehicle ? 'Honk / Ram' : 'Heavy Knockback';
         ui.btnWeaponLbl.textContent = '🏏 Lathi';
         if (ui.btnWeaponSub) ui.btnWeaponSub.textContent = 'Heavy Melee';
-        if (ui.mBtnAttack) ui.mBtnAttack.textContent = '🏏';
     } else if (p.weapon === 3) {
         if (ui.btnAttackLbl) ui.btnAttackLbl.textContent = p.reloadTimer > 0 ? '🔄 Reload' : '🔫 Shoot';
         if (ui.btnAttackSub) ui.btnAttackSub.textContent = p.reloadTimer > 0 ? 'Reloading...' : `${p.magAmmo}/${p.ammoGun} [R]`;
         ui.btnWeaponLbl.textContent = p.reloadTimer > 0 ? '🔄 Gun(Reload)' : '🔫 Gun';
         if (ui.btnWeaponSub) ui.btnWeaponSub.textContent = p.reloadTimer > 0 ? 'Reloading...' : `Ammo ${p.magAmmo}/${p.ammoGun} [R]`;
-        if (ui.mBtnAttack) ui.mBtnAttack.textContent = '🔫';
     } else if (p.weapon === 4) {
         if (ui.btnAttackLbl) ui.btnAttackLbl.textContent = '💣 L Bomb';
         if (ui.btnAttackSub) ui.btnAttackSub.textContent = `BOMBS: ${p.ammoBomb}`;
         ui.btnWeaponLbl.textContent = '💣 Bomb';
         if (ui.btnWeaponSub) ui.btnWeaponSub.textContent = `Bombs: ${p.ammoBomb}`;
-        if (ui.mBtnAttack) ui.mBtnAttack.textContent = '💣';
     }
 }
 
@@ -125,15 +121,40 @@ export function syncHUD() {
         const onFoot = !p.vehicle && !p.aircraft;
         const inAir = !!p.aircraft;
         const canEnter = !!(p.vehicle || p.aircraft || state.nearVeh || state.nearAircraft);
-        const canShoot = onFoot || (p.vehicle && p.vehicle.kind === 'tipper');
         if (ui.mBtnKick) ui.mBtnKick.classList.toggle('m-hidden', !onFoot);
         if (ui.mBtnEnter) {
             ui.mBtnEnter.classList.toggle('m-hidden', !canEnter);
             ui.mBtnEnter.textContent = (p.vehicle || p.aircraft) ? '🚶' : '🚗';
         }
-        if (ui.mBtnAttack) ui.mBtnAttack.classList.toggle('m-hidden', !canShoot);
+        if (ui.mBtnJump) ui.mBtnJump.classList.toggle('m-hidden', !onFoot);
+        const canE = !!(
+            (ui.policeBribePill && ui.policeBribePill.classList.contains('visible')) ||
+            (ui.bribeOfficePill && ui.bribeOfficePill.classList.contains('visible')) ||
+            (ui.kabzaPromptPill && ui.kabzaPromptPill.classList.contains('visible')) ||
+            (ui.paperPromptPill && ui.paperPromptPill.classList.contains('visible')) ||
+            (ui.chaiPromptPill && ui.chaiPromptPill.classList.contains('visible')) ||
+            (ui.sandPill && ui.sandPill.classList.contains('visible'))
+        );
+        const bx = p.vehicle ? p.vehicle.x : p.x;
+        const bz = p.vehicle ? p.vehicle.z : p.z;
+        const nearClosedCp = !!(state.checkpoints && state.checkpoints.some(
+            cp => dist2D(bx, bz, cp.x, cp.z) < 22 && cp.openTimer <= 0 && cp.brokenTimer <= 0
+        ));
+        const canB = state.cash >= COSTS.BRIBE && ((state.stars > 0 && state.stars < 3) || nearClosedCp);
+        const canV = !!(
+            ui.haftaPromptPill &&
+            ui.haftaPromptPill.classList.contains('visible') &&
+            ui.haftaPromptPill.textContent.includes('[V]')
+        );
+        if (ui.mBtnE) ui.mBtnE.classList.toggle('m-hidden', !canE);
+        if (ui.mBtnB) ui.mBtnB.classList.toggle('m-hidden', !canB);
+        if (ui.mBtnV) ui.mBtnV.classList.toggle('m-hidden', !canV);
         if (ui.mBtnClimb) ui.mBtnClimb.style.display = inAir ? 'flex' : 'none';
         if (ui.mBtnDesc) ui.mBtnDesc.style.display = inAir ? 'flex' : 'none';
+        if (ui.mBtnLand) {
+            ui.mBtnLand.style.display = inAir ? 'flex' : 'none';
+            ui.mBtnLand.classList.toggle('pressed', !!(inAir && p.aircraft && p.aircraft.landingMode));
+        }
     }
 
     if (ui.infVal && ui.infFill && ui.rankLbl) {

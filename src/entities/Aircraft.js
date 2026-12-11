@@ -2,9 +2,13 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.164.1/build/three.m
 import { WORLD_WEST, WORLD_EAST, WORLD_HALF, AIRCRAFT_SPECS } from '../config/constants.js';
 import { clamp, lerp, dist2D } from '../utils/Math.js';
 import { sfx } from '../systems/Audio.js';
-import { showToast } from '../ui/Notifications.js';
-import { pushOutOfBuildings, sampleFlyoverSurface } from '../systems/Collision.js';
-import { engine, keys, state } from '../core/State.js';
+import { showToast, spawnComicPopup } from '../ui/Notifications.js';
+import { spawnBurst } from '../systems/Pools.js';
+import { resetHumanRigPose } from './HumanRig.js';
+import { triggerRecovery } from '../police/WantedSystem.js';
+import { pushAircraftOutOfBuildings, sampleFlyoverSurface } from '../systems/Collision.js';
+import { triggerSkyscraperCollapse, triggerWestTowerBlast } from '../world/WestIsland.js';
+import { engine, keys, joy, state } from '../core/State.js';
 
 export function spawnAircraft(kind, x, z, yaw, liveryCol = '#f8fafc') {
     const { mats, scene } = engine;
@@ -168,85 +172,269 @@ export function spawnAircraft(kind, x, z, yaw, liveryCol = '#f8fafc') {
         kind, spec, root, body, rotor, tailRotor,
         x, y: sy, z, vx: 0, vy: 0, vz: 0,
         yaw, pitch: 0, roll: 0, speed: 0,
-        engineOn: false, driver: null, rotorSpd: 0, hangarBonusCd: 0
+        engineOn: false, driver: null, rotorSpd: 0, hangarBonusCd: 0, landingMode: false,
+        crashing: false, crashTimer: 0, crashDuration: 2.6, _fireFxCd: 0
     };
     state.aircraft.push(a);
     return a;
 }
 
+export function toggleAircraftLanding() {
+    const p = state.player;
+    if (!p || !p.aircraft) return;
+    const a = p.aircraft;
+    const groundY = sampleFlyoverSurface(a.x, a.z, a.y).h;
+    if (a.y <= groundY + 0.15 && Math.abs(a.speed) < 1.5) {
+        a.landingMode = false;
+        a.engineOn = false;
+        a.vx = 0; a.vy = 0; a.vz = 0; a.speed = 0;
+        showToast(`${a.spec.icon} ${a.spec.name} Parked`, '#4ade80');
+        return;
+    }
+    a.landingMode = !a.landingMode;
+    showToast(
+        a.landingMode ? `🛬 Auto-Landing ${a.spec.name}...` : `✈️ Manual Flight Control`,
+        a.landingMode ? '#38bdf8' : '#fde047'
+    );
+}
+
+function startAircraftCrash(a, stuckInSkyscraper = false) {
+    if (!a || a.crashing || a.dead) return;
+    a.crashing = true;
+    a.crashTimer = 0;
+    a.stuckInSkyscraper = stuckInSkyscraper;
+    a.crashDuration = stuckInSkyscraper ? 1.6 : 2.6;
+    a._fireFxCd = 0;
+    a.engineOn = false;
+    a.landingMode = false;
+
+    if (stuckInSkyscraper && state.westSkyscraper && state.westSkyscraper.group) {
+        const sk = state.westSkyscraper;
+        const dx = sk.x - a.x;
+        const dz = sk.z - a.z;
+        const d = Math.hypot(dx, dz) || 1;
+        a.x += (dx / d) * 1.8;
+        a.z += (dz / d) * 1.8;
+        a.vx = 0; a.vy = 0; a.vz = 0; a.speed = 0;
+        a.pitch = -0.22;
+        a._stuckOffX = a.x - sk.group.position.x;
+        a._stuckOffY = a.y - sk.group.position.y;
+        a._stuckOffZ = a.z - sk.group.position.z;
+    } else {
+        a.vx *= 0.35;
+        a.vz *= 0.35;
+        a.vy = Math.min(a.vy, -1.5);
+    }
+
+    sfx.crash(true);
+    sfx.explosion();
+    state.shake = Math.max(state.shake, 0.72);
+    spawnBurst(a.x, a.y + 1.2, a.z, '#f97316', 14, 12, 0.55);
+    spawnBurst(a.x, a.y + 1.0, a.z, '#ef4444', 10, 10, 0.5);
+    spawnBurst(a.x, a.y + 1.4, a.z, '#334155', 10, 8, 0.7);
+    spawnComicPopup(a.x, a.y + 3.0, a.z, stuckInSkyscraper ? '💥 IMPACT! STUCK!' : '🔥 MAYDAY! CRASHING!', '#f97316');
+    showToast(stuckInSkyscraper ? `💥 ${a.spec.name} crashed into the skyscraper!` : `🔥 ${a.spec.name} caught fire! Crashing...`, '#f97316');
+}
+
+function explodeAircraft(a) {
+    if (!a || a.dead) return;
+    const { scene } = engine;
+    const p = state.player;
+    const sp = a.spec;
+    a.dead = true;
+    a.crashing = false;
+    a.engineOn = false;
+    a.landingMode = false;
+    a.driver = null;
+    a.vx = 0; a.vy = 0; a.vz = 0; a.speed = 0;
+
+    sfx.explosion();
+    state.shake = Math.max(state.shake, 0.85);
+    spawnBurst(a.x, a.y + 1.2, a.z, '#fef08a', 14, 16, 0.55);
+    spawnBurst(a.x, a.y + 1.4, a.z, '#f97316', 22, 16, 0.85);
+    spawnBurst(a.x, a.y + 1.0, a.z, '#ef4444', 18, 14, 0.75);
+    spawnBurst(a.x, a.y + 1.1, a.z, '#334155', 16, 10, 0.95);
+    spawnComicPopup(a.x, a.y + 3.2, a.z, '💥 KA-BOOM!', '#ef4444');
+
+    a.root.visible = false;
+    scene.remove(a.root);
+    const idx = state.aircraft.indexOf(a);
+    if (idx !== -1) state.aircraft.splice(idx, 1);
+
+    if (p && p.aircraft === a) {
+        if (!a._hitSkyscraper) {
+            if (p.rig && p.rig.root) {
+                if (p.rig.root.parent !== scene) scene.add(p.rig.root);
+                p.rig.root.visible = true;
+                resetHumanRigPose(p.rig);
+            }
+            p.aircraft = null;
+        }
+        p.hp = 0;
+        p.invuln = 6.5;
+        showToast(`💥 ${sp.name} crashed in flames!`, '#ef4444');
+        const delayMs = a._hitSkyscraper ? 5600 : 1800;
+        setTimeout(() => {
+            if (state.mode === 'PLAYING') triggerRecovery('WASTED');
+        }, delayMs);
+    }
+}
+
 export function updatePlayerFlying(dt, a) {
+    if (!a || a.dead) return;
     const p = state.player;
     const sp = a.spec;
     if (a.hangarBonusCd > 0) a.hangarBonusCd = Math.max(0, a.hangarBonusCd - dt);
 
+    if (a.crashing) {
+        a.crashTimer += dt;
+        const groundY = sampleFlyoverSurface(a.x, a.z, a.y).h;
+        if (a.stuckInSkyscraper && state.westSkyscraper && state.westSkyscraper.group) {
+            const gp = state.westSkyscraper.group.position;
+            a.x = gp.x + a._stuckOffX;
+            a.y = gp.y + a._stuckOffY;
+            a.z = gp.z + a._stuckOffZ;
+            a.vx = 0; a.vy = 0; a.vz = 0; a.speed = 0;
+        } else {
+            a.vy = lerp(a.vy, -6.5, dt * 1.8);
+            a.vx *= Math.pow(0.32, dt);
+            a.vz *= Math.pow(0.32, dt);
+            a.speed = Math.hypot(a.vx, a.vz);
+            a.yaw += (sp.isHeli ? 1.9 : 0.85) * dt;
+            a.pitch = lerp(a.pitch, -0.38, dt * 1.8);
+            a.roll = lerp(a.roll, 0.62, dt * 2.0);
+            a.x = clamp(a.x + a.vx * dt, WORLD_WEST - 120, WORLD_EAST + 120);
+            a.z = clamp(a.z + a.vz * dt, -WORLD_HALF - 120, WORLD_HALF + 120);
+            a.y = Math.max(groundY, a.y + a.vy * dt);
+            pushAircraftOutOfBuildings(a, sp.radius * 0.78);
+        }
+
+        a._fireFxCd -= dt;
+        if (a._fireFxCd <= 0) {
+            a._fireFxCd = 0.06;
+            spawnBurst(a.x, a.y + 0.9, a.z, '#f97316', 4, 6, 0.45);
+            spawnBurst(a.x, a.y + 1.0, a.z, '#ef4444', 3, 5, 0.4);
+            spawnBurst(a.x, a.y + 1.2, a.z, '#fef08a', 2, 4, 0.25);
+            spawnBurst(a.x, a.y + 1.4, a.z, '#334155', 3, 5, 0.75);
+        }
+
+        p.x = a.x; p.y = a.y; p.z = a.z; p.yaw = a.yaw;
+        if (a.crashTimer >= a.crashDuration || (!a.stuckInSkyscraper && a.y <= groundY + 0.15 && a.crashTimer >= 1.15)) {
+            explodeAircraft(a);
+        }
+        return;
+    }
+
     if (keys['KeyE'] && !a._eLock) {
         a._eLock = true;
         a.engineOn = !a.engineOn;
+        if (!a.engineOn) a.landingMode = false;
         showToast(a.engineOn ? `✈️ ${sp.name} Engine Started!` : `✈️ ${sp.name} Engine Stopped`, '#38bdf8');
     }
     if (!keys['KeyE']) a._eLock = false;
 
-    const thrUp = keys['KeyW'] || keys['ArrowUp'];
-    const thrDn = keys['KeyS'] || keys['ArrowDown'];
-    const turnL = keys['KeyA'] || keys['ArrowLeft'];
-    const turnR = keys['KeyD'] || keys['ArrowRight'];
+    if (keys['KeyL'] && !a._lLock) {
+        a._lLock = true;
+        toggleAircraftLanding();
+    }
+    if (!keys['KeyL']) a._lLock = false;
+
+    const joyFwd = joy.active ? clamp(-joy.dy, -1, 1) : 0;
+    const joyTurn = joy.active ? clamp(-joy.dx, -1, 1) : 0;
+    const keyFwd = ((keys['KeyW'] || keys['ArrowUp']) ? 1 : 0) - ((keys['KeyS'] || keys['ArrowDown']) ? 1 : 0);
+    const keyTurn = ((keys['KeyA'] || keys['ArrowLeft']) ? 1 : 0) - ((keys['KeyD'] || keys['ArrowRight']) ? 1 : 0);
+    const fwdIn = clamp(keyFwd + joyFwd, -1, 1);
+    const steer = clamp(keyTurn + joyTurn, -1, 1);
     const climb = keys['Space'];
     const desc = keys['ShiftLeft'] || keys['ShiftRight'] || keys['KeyC'];
-    if (thrUp || climb) a.engineOn = true;
+
+    if (climb || fwdIn > 0.25) a.engineOn = true;
+    if (a.landingMode && (climb || fwdIn > 0.55)) {
+        a.landingMode = false;
+    }
 
     const groundY = sampleFlyoverSurface(a.x, a.z, a.y).h;
-    const airborne = a.y > groundY + 0.35;
+    const alt = Math.max(0, a.y - groundY);
+    const airborne = alt > 0.35;
 
     if (sp.isHeli) {
-        const steer = (turnL ? 1 : 0) - (turnR ? 1 : 0);
-        a.yaw += steer * sp.turn * dt;
-        const fwdIn = (thrUp ? 1 : 0) - (thrDn ? 1 : 0);
-        const strafeIn = (keys['KeyQ'] ? 1 : 0) - (keys['KeyX'] ? 1 : 0);
-
-        if (a.engineOn) {
-            const targetVy = climb ? 20.0 : (desc ? -15.0 : (airborne ? 0.0 : 0));
-            a.vy = lerp(a.vy, targetVy, dt * 4.5);
+        if (a.landingMode) {
+            a.yaw += steer * sp.turn * 0.5 * dt;
+            a.vx = lerp(a.vx, 0, dt * 3.5);
+            a.vz = lerp(a.vz, 0, dt * 3.5);
+            a.speed = Math.hypot(a.vx, a.vz);
+            const sinkRate = alt > 3.5 ? -8.5 : -2.6;
+            a.vy = lerp(a.vy, sinkRate, dt * 5.0);
+            a.pitch = lerp(a.pitch, 0, dt * 6.0);
+            a.roll = lerp(a.roll, 0, dt * 6.0);
         } else {
-            a.vy = airborne ? Math.max(-16, a.vy - 18 * dt) : 0;
-        }
+            a.yaw += steer * sp.turn * dt;
+            const strafeIn = (keys['KeyQ'] ? 1 : 0) - (keys['KeyX'] ? 1 : 0);
 
-        const fx = Math.sin(a.yaw), fz = Math.cos(a.yaw);
-        const rx = fz, rz = -fx;
-        const moveSpd = airborne ? sp.maxSpeed : 4.0;
-        const tVx = (fx * fwdIn + rx * strafeIn) * moveSpd;
-        const tVz = (fz * fwdIn + rz * strafeIn) * moveSpd;
-        a.vx = lerp(a.vx, tVx, dt * 2.8);
-        a.vz = lerp(a.vz, tVz, dt * 2.8);
-        a.speed = Math.hypot(a.vx, a.vz);
-        a.pitch = lerp(a.pitch, fwdIn * 0.22, dt * 5);
-        a.roll = lerp(a.roll, (steer * 0.22 - strafeIn * 0.25), dt * 5);
+            if (a.engineOn) {
+                let targetVy = 0;
+                if (climb) targetVy = 21.0;
+                else if (desc) targetVy = alt < 3.2 ? -4.5 : -15.0;
+                a.vy = lerp(a.vy, targetVy, dt * 5.2);
+            } else {
+                a.vy = airborne ? Math.max(-14, a.vy - 16 * dt) : 0;
+            }
+
+            const fx = Math.sin(a.yaw), fz = Math.cos(a.yaw);
+            const rx = fz, rz = -fx;
+            const moveSpd = airborne ? sp.maxSpeed : 0;
+            const tVx = (fx * fwdIn + rx * strafeIn) * moveSpd;
+            const tVz = (fz * fwdIn + rz * strafeIn) * moveSpd;
+            a.vx = lerp(a.vx, tVx, dt * 3.4);
+            a.vz = lerp(a.vz, tVz, dt * 3.4);
+            a.speed = Math.hypot(a.vx, a.vz);
+            a.pitch = lerp(a.pitch, airborne ? fwdIn * 0.24 : 0, dt * 5.5);
+            a.roll = lerp(a.roll, airborne ? (steer * 0.24 - strafeIn * 0.25) : 0, dt * 5.5);
+        }
     } else {
-        if (a.engineOn) {
-            if (thrUp) a.speed = Math.min(sp.maxSpeed, a.speed + sp.accel * dt);
-            else if (thrDn) a.speed = Math.max(airborne ? 14 : -8, a.speed - sp.accel * 1.15 * dt);
-            else a.speed = lerp(a.speed, airborne ? Math.max(22, a.speed * 0.992) : 0, dt * 0.65);
+        if (a.landingMode) {
+            a.yaw += steer * sp.turn * 0.55 * dt;
+            const targetSpd = airborne ? 15.0 : 0;
+            a.speed = lerp(a.speed, targetSpd, dt * (airborne ? 1.8 : 3.2));
+            const targetPitch = alt > 4.0 ? -0.16 : 0.04;
+            a.pitch = lerp(a.pitch, airborne ? targetPitch : 0, dt * 5.0);
+            a.roll = lerp(a.roll, airborne ? steer * 0.22 : 0, dt * 5.5);
+            const cosP = Math.cos(a.pitch);
+            a.vx = Math.sin(a.yaw) * a.speed * cosP;
+            a.vz = Math.cos(a.yaw) * a.speed * cosP;
+            a.vy = airborne ? lerp(a.vy, alt > 4.0 ? -6.8 : -2.4, dt * 4.5) : 0;
         } else {
-            a.speed = lerp(a.speed, 0, dt * 0.9);
-        }
+            if (a.engineOn) {
+                if (fwdIn > 0.05) {
+                    a.speed = Math.min(sp.maxSpeed, a.speed + sp.accel * fwdIn * dt);
+                } else if (fwdIn < -0.05) {
+                    const minSpd = airborne ? 13 : -6;
+                    a.speed = Math.max(minSpd, a.speed + sp.accel * 1.25 * fwdIn * dt);
+                } else {
+                    a.speed = lerp(a.speed, airborne ? Math.max(20, a.speed * 0.994) : 0, dt * 0.75);
+                }
+            } else {
+                a.speed = lerp(a.speed, 0, dt * 1.1);
+            }
 
-        const steer = (turnL ? 1 : 0) - (turnR ? 1 : 0);
-        const turnFactor = airborne ? 1.0 : clamp(Math.abs(a.speed) / 10, 0.2, 1.0);
-        a.yaw += steer * sp.turn * turnFactor * dt;
+            const turnFactor = airborne ? 1.0 : clamp(Math.abs(a.speed) / 10, 0.25, 1.0);
+            a.yaw += steer * sp.turn * turnFactor * dt;
 
-        let targetPitch = 0;
-        if (climb && a.speed >= sp.takeoffSpeed) targetPitch = 0.52;
-        else if (thrUp && a.speed >= sp.takeoffSpeed + 3) targetPitch = 0.18;
-        else if (desc && airborne) targetPitch = -0.38;
-        a.pitch = lerp(a.pitch, targetPitch, dt * 4.2);
-        a.roll = lerp(a.roll, airborne ? steer * 0.45 : 0, dt * 4.5);
+            let targetPitch = 0;
+            if (climb && a.speed >= sp.takeoffSpeed) targetPitch = 0.48;
+            else if (fwdIn > 0.5 && a.speed >= sp.takeoffSpeed + 4 && !desc) targetPitch = 0.14;
+            else if (desc && airborne) targetPitch = alt < 3.5 ? -0.08 : -0.32;
+            a.pitch = lerp(a.pitch, targetPitch, dt * 4.8);
+            a.roll = lerp(a.roll, airborne ? steer * 0.48 : 0, dt * 5.2);
 
-        const cosP = Math.cos(a.pitch);
-        a.vx = Math.sin(a.yaw) * a.speed * cosP;
-        a.vz = Math.cos(a.yaw) * a.speed * cosP;
-        if (airborne || ((climb || thrUp) && a.speed >= sp.takeoffSpeed && targetPitch > 0)) {
-            a.vy = Math.sin(a.pitch) * a.speed - (a.speed < sp.takeoffSpeed ? 9.5 : 0);
-        } else {
-            a.vy = 0;
+            const cosP = Math.cos(a.pitch);
+            a.vx = Math.sin(a.yaw) * a.speed * cosP;
+            a.vz = Math.cos(a.yaw) * a.speed * cosP;
+            if (airborne || ((climb || fwdIn > 0.5) && a.speed >= sp.takeoffSpeed && targetPitch > 0)) {
+                a.vy = Math.sin(a.pitch) * a.speed - (a.speed < sp.takeoffSpeed ? 8.5 : 0);
+            } else {
+                a.vy = 0;
+            }
         }
     }
 
@@ -258,12 +446,24 @@ export function updatePlayerFlying(dt, a) {
     }
     a.y = clamp(a.y + a.vy * dt, groundY, maxAlt);
 
-    if (a.y <= groundY + 0.05) {
+    if (a.y <= groundY + 0.08) {
         a.y = groundY;
         a.vy = Math.max(0, a.vy);
         a.pitch = lerp(a.pitch, 0, dt * 8);
         a.roll = lerp(a.roll, 0, dt * 8);
-        pushOutOfBuildings(a, sp.radius * 0.7, false);
+
+        if (a.landingMode) {
+            if (sp.isHeli || Math.abs(a.speed) < 1.8) {
+                a.vx = 0; a.vz = 0; a.speed = 0;
+                a.landingMode = false;
+                a.engineOn = false;
+                showToast(`${sp.icon} ${sp.name} Landed!`, '#4ade80');
+            } else {
+                a.speed = lerp(a.speed, 0, dt * 3.8);
+            }
+        } else if (!sp.isHeli && desc && a.speed > 0) {
+            a.speed = lerp(a.speed, 0, dt * 2.5);
+        }
 
         const inHangar = a.z >= -210 && a.z <= -190 && (Math.abs(a.x - 582) < 9 || Math.abs(a.x - 778) < 9 || Math.abs(a.x - 816) < 9);
         if (inHangar && Math.abs(a.speed) < 3.5 && a.hangarBonusCd <= 0) {
@@ -271,6 +471,24 @@ export function updatePlayerFlying(dt, a) {
             state.cash += 500;
             showToast('🛠️ Hangar Parked! +₹500 Maintenance Bonus', '#4ade80');
         }
+    }
+
+    a._hitSkyscraper = false;
+    const impactSpd = pushAircraftOutOfBuildings(a, sp.radius * 0.78);
+    if (a._hitSkyscraper && impactSpd >= 4.0) {
+        triggerSkyscraperCollapse(a.x, a.z);
+        startAircraftCrash(a, true);
+        return;
+    }
+    const wt = state.westTower;
+    if (wt && a.y < wt.topY && dist2D(a.x, a.z, wt.x, wt.z) < 5.8 + sp.radius * 0.78) {
+        triggerWestTowerBlast(a.x, a.y, a.z);
+        startAircraftCrash(a);
+        return;
+    }
+    if (impactSpd >= (sp.isHeli ? 20 : 24)) {
+        startAircraftCrash(a);
+        return;
     }
 
     if (airborne && a.y > 38 && state.stars > 0) {

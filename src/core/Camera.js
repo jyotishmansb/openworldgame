@@ -8,8 +8,14 @@ export function updateCamera(dt, px, py, pz) {
     const sx = state.shake > 0 ? rand(-state.shake, state.shake) : 0;
     const sy = state.shake > 0 ? rand(-state.shake, state.shake) : 0;
     const z = camOrbit.zoom;
+    const sk = state.westSkyscraper;
 
-    if (state.camMode === 2) {
+    if (sk && sk.collapsing && p && p.aircraft && p.aircraft._hitSkyscraper) {
+        const ang = 0.55 + sk.collapseTimer * 0.18;
+        _tmpV3A.set(sk.x + Math.sin(ang) * 74 + sx, sk.baseY + 42 + sy, sk.z - Math.cos(ang) * 74);
+        camera.position.lerp(_tmpV3A, Math.min(1, dt * 3.5));
+        camera.lookAt(sk.x, Math.max(sk.baseY + 6, sk.group.position.y + 22), sk.z);
+    } else if (state.camMode === 2) {
         const tx = px + 24 * z + sx;
         const ty = py + 44 * z + sy;
         const tz = pz + 28 * z;
@@ -58,6 +64,16 @@ export function updateCamera(dt, px, py, pz) {
         if (activeCraft && !camOrbit.dragging && (state.time - (camOrbit.lastMouseAt || -99)) > 1.8) {
             camOrbit.yaw = lerp(camOrbit.yaw, 0, dt * 1.1);
         }
+    }
+    if (engine.skyDome) engine.skyDome.position.set(camera.position.x, 0, camera.position.z);
+    if (engine.outerSea) engine.outerSea.position.set(camera.position.x, -1.15, camera.position.z);
+    if (engine.outerSeaMat) {
+        engine.outerSeaMat.uniforms.uTime.value = state.time;
+        engine.outerSeaMat.uniforms.uCamPos.value.copy(camera.position);
+    }
+    if (engine.scene && engine.scene.fog) {
+        const targetFog = (p && p.aircraft) ? 0.00078 : 0.00145;
+        engine.scene.fog.density = lerp(engine.scene.fog.density, targetFog, Math.min(1, dt * 2.5));
     }
 }
 

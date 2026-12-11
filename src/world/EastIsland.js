@@ -1,7 +1,7 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.164.1/build/three.module.js';
 import { ISLAND_CENTER, BRIDGE_Z, RIVER_WATER_Y } from '../config/constants.js';
 import { clamp } from '../utils/Math.js';
-import { makeSignSprite, mountSignOnPole } from '../utils/Textures.js';
+import { makeSignSprite, mountSignOnPole, makeIslandDetailTexture } from '../utils/Textures.js';
 import { getIslandTerrainHeight } from '../systems/Terrain.js';
 import { buildOldBazaar } from './Landmarks.js';
 import { spawnExplodingBarrel } from './Props.js';
@@ -273,14 +273,14 @@ export function buildDweepNagarIsland(city) {
     const pos = tGeo.attributes.position;
     const cols = new Float32Array(pos.count * 3);
 
-    const cWet = new THREE.Color('#4a3f35');
-    const cSand = new THREE.Color('#d4b483');
-    const cGrassA = new THREE.Color('#4d7c0f');
-    const cGrassB = new THREE.Color('#3f6212');
-    const cHill = new THREE.Color('#65a30d');
-    const cRock = new THREE.Color('#64748b');
+    const cWet = new THREE.Color('#6b5a45');
+    const cSand = new THREE.Color('#ebd09b');
+    const cGrassA = new THREE.Color('#4d8b28');
+    const cGrassB = new THREE.Color('#3b6e1c');
+    const cGrassLush = new THREE.Color('#65a30d');
     const cRoad = new THREE.Color('#334155');
-    const cDirt = new THREE.Color('#856342');
+    const cDirt = new THREE.Color('#9c774d');
+    const cApron = new THREE.Color('#475569');
     const tmp = new THREE.Color();
 
     for (let i = 0; i < pos.count; i++) {
@@ -290,24 +290,28 @@ export function buildDweepNagarIsland(city) {
         pos.setY(i, wy);
 
         const relH = wy - RIVER_WATER_Y;
-        const n = Math.sin(wx * 0.08 + wz * 0.06) * 0.5 + 0.5;
-        if (relH <= 0.18) {
-            tmp.copy(cWet).lerp(cSand, clamp((relH + 0.3) / 0.48, 0, 1) * 0.3);
+        const n1 = Math.sin(wx * 0.065 + wz * 0.055) * 0.5 + 0.5;
+        const n2 = Math.cos(wx * 0.14 - wz * 0.11) * 0.5 + 0.5;
+        const blend = n1 * 0.65 + n2 * 0.35;
+        if (relH <= 0.22) {
+            tmp.copy(cWet).lerp(cSand, clamp((relH + 0.25) / 0.47, 0, 1) * 0.45);
         } else if (relH <= 1.25) {
-            tmp.copy(cSand).lerp(cGrassA, clamp((relH - 0.85) / 0.4, 0, 1));
-        } else if (wy > 4.6) {
-            tmp.copy(cHill).lerp(cRock, clamp((wy - 5.2) / 2.2, 0, 1) * 0.65);
+            const tGrass = clamp((relH - 0.72) / 0.53, 0, 1);
+            tmp.copy(cSand).lerp(cGrassA, tGrass);
         } else {
-            tmp.copy(cGrassA).lerp(cGrassB, n);
+            tmp.copy(cGrassA).lerp(blend > 0.55 ? cGrassLush : cGrassB, blend);
         }
 
-        const onMainSpine = wx >= 496 && wx <= 838 && Math.abs(wz - BRIDGE_Z) < 6.2;
-        const onNS1 = wz >= -172 && wz <= 132 && Math.abs(wx - 620) < 5.6;
-        const onNS2 = wz >= -168 && wz <= 122 && Math.abs(wx - 750) < 5.6;
+        const inAirportZone = wx >= 505 && wx <= 875 && wz >= -298 && wz <= -155;
+        const onMainSpine = wx >= 496 && wx <= 838 && Math.abs(wz - BRIDGE_Z) < 6.4;
+        const onNS1 = wz >= -172 && wz <= 132 && Math.abs(wx - 620) < 5.8;
+        const onNS2 = wz >= -168 && wz <= 122 && Math.abs(wx - 750) < 5.8;
         if (onMainSpine || onNS1 || onNS2) {
             tmp.copy(cRoad);
-        } else if (Math.abs(wz - 45) < 4.0 && wx >= 530 && wx <= 750) {
-            tmp.lerp(cDirt, 0.75);
+        } else if (inAirportZone) {
+            tmp.lerp(cApron, 0.72);
+        } else if (Math.abs(wz - 45) < 4.2 && wx >= 530 && wx <= 750) {
+            tmp.lerp(cDirt, 0.72);
         }
 
         cols[i * 3] = tmp.r; cols[i * 3 + 1] = tmp.g; cols[i * 3 + 2] = tmp.b;
@@ -315,31 +319,94 @@ export function buildDweepNagarIsland(city) {
     tGeo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
     tGeo.computeVertexNormals();
 
-    const tMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0.03 });
+    const tMat = new THREE.MeshStandardMaterial({
+        vertexColors: true,
+        map: makeIslandDetailTexture(42, 48),
+        roughness: 0.92,
+        metalness: 0.02
+    });
     const tMesh = new THREE.Mesh(tGeo, tMat);
     tMesh.position.set(ISLAND_CENTER.x, 0, ISLAND_CENTER.z - 55);
     tMesh.receiveShadow = true;
     isl.add(tMesh);
 
-    const roadStripMat = new THREE.MeshStandardMaterial({ color: '#334155', roughness: 0.86 });
-    const lineMat = new THREE.MeshBasicMaterial({ color: '#facc15' });
-    const addRoadStrip = (x1, z1, x2, z2, w) => {
+    const rc = document.createElement('canvas');
+    rc.width = 512; rc.height = 256;
+    const rg = rc.getContext('2d');
+    rg.fillStyle = '#2d3748';
+    rg.fillRect(0, 0, 512, 256);
+    for (let k = 0; k < 1400; k++) {
+        const rx = (Math.sin(k * 12.9898) * 43758.5453 % 1 + 1) % 1 * 512;
+        const ry = (Math.sin(k * 78.233) * 24634.6345 % 1 + 1) % 1 * 256;
+        rg.fillStyle = k % 2 === 0 ? 'rgba(15,23,42,0.28)' : 'rgba(203,213,225,0.1)';
+        rg.fillRect(rx, ry, 2, 2);
+    }
+    rg.fillStyle = '#f8fafc';
+    rg.fillRect(0, 14, 512, 6);
+    rg.fillRect(0, 236, 512, 6);
+    rg.fillStyle = '#facc15';
+    rg.fillRect(0, 120, 512, 5);
+    rg.fillRect(0, 131, 512, 5);
+
+    const makeAsphaltMat = (repX) => {
+        const tex = new THREE.CanvasTexture(rc);
+        tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+        tex.repeat.set(repX, 1);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        return new THREE.MeshStandardMaterial({ map: tex, roughness: 0.85 });
+    };
+    const curbMat = new THREE.MeshStandardMaterial({ color: '#94a3b8', roughness: 0.82 });
+
+    const addRoadStrip = (x1, z1, x2, z2, w, withCurbs = false) => {
         const dx = x2 - x1, dz = z2 - z1;
         const len = Math.hypot(dx, dz);
-        const rMesh = new THREE.Mesh(new THREE.PlaneGeometry(len, w), roadStripMat);
+        const cx = (x1 + x2) / 2;
+        const cz = (z1 + z2) / 2;
+        const ang = -Math.atan2(dz, dx);
+
+        const rGrp = new THREE.Group();
+        rGrp.position.set(cx, 1.565, cz);
+        rGrp.rotation.y = ang;
+
+        const rMesh = new THREE.Mesh(
+            new THREE.PlaneGeometry(len, w),
+            makeAsphaltMat(Math.max(4, Math.round(len / 28)))
+        );
         rMesh.rotation.x = -Math.PI / 2;
-        rMesh.rotation.z = -Math.atan2(dz, dx);
-        rMesh.position.set((x1 + x2) / 2, 1.58, (z1 + z2) / 2);
         rMesh.receiveShadow = true;
-        const cLine = new THREE.Mesh(new THREE.PlaneGeometry(len, 0.28), lineMat);
-        cLine.rotation.x = -Math.PI / 2;
-        cLine.rotation.z = rMesh.rotation.z;
-        cLine.position.set((x1 + x2) / 2, 1.595, (z1 + z2) / 2);
-        isl.add(rMesh, cLine);
+        rGrp.add(rMesh);
+
+        if (withCurbs) {
+            [-1, 1].forEach((side) => {
+                const curb = new THREE.Mesh(new THREE.BoxGeometry(len, 0.2, 0.9), curbMat);
+                curb.position.set(0, 0.08, side * (w / 2 + 0.45));
+                curb.receiveShadow = true;
+                rGrp.add(curb);
+            });
+        }
+
+        isl.add(rGrp);
     };
-    addRoadStrip(500, BRIDGE_Z, 835, BRIDGE_Z, 9.6);
-    addRoadStrip(620, -182, 620, 128, 8.8);
-    addRoadStrip(750, -182, 750, 118, 8.8);
+    // Seamless main avenue connecting East Island Bridge (x = 499) across the island
+    addRoadStrip(499, BRIDGE_Z, 835, BRIDGE_Z, 9.6, true);
+    // Split north-south cross roads at BRIDGE_Z ± 4.8 so road surfaces & lines never overlap/flicker at junctions
+    addRoadStrip(620, -182, 620, BRIDGE_Z - 4.8, 8.8, true);
+    addRoadStrip(620, BRIDGE_Z + 4.8, 620, 128, 8.8, true);
+    addRoadStrip(750, -182, 750, BRIDGE_Z - 4.8, 8.8, true);
+    addRoadStrip(750, BRIDGE_Z + 4.8, 750, 118, 8.8, true);
+
+    // Bridge-to-island transition threshold apron & crosswalk stripes at x = 502
+    const apron = new THREE.Mesh(new THREE.BoxGeometry(4.5, 0.14, 13.0), curbMat);
+    apron.position.set(500.5, 1.51, BRIDGE_Z);
+    apron.receiveShadow = true;
+    isl.add(apron);
+    const stripeMat = new THREE.MeshBasicMaterial({ color: '#f8fafc', polygonOffset: true, polygonOffsetFactor: -1 });
+    for (let si = -3; si <= 3; si++) {
+        const st = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 0.55), stripeMat);
+        st.rotation.x = -Math.PI / 2;
+        st.position.set(506, 1.578, BRIDGE_Z + si * 1.15);
+        isl.add(st);
+    }
 
     const treePts = [];
     for (let i = 0; i < 240 && treePts.length < 130; i++) {
@@ -422,7 +489,7 @@ export function buildDweepNagarIsland(city) {
         const r = new THREE.Mesh(new THREE.BoxGeometry(w + 0.5, 0.35, d + 0.5), new THREE.MeshStandardMaterial({ color: roofCol, roughness: 0.75 }));
         r.position.set(x, y + h + 0.15, z);
         isl.add(b, r);
-        if (hasCollider) state.buildings.push({ x, z, hw: w / 2 + 0.3, hd: d / 2 + 0.3 });
+        if (hasCollider) state.buildings.push({ x, z, hw: w / 2 + 0.3, hd: d / 2 + 0.3, topY: y + h });
         return y;
     };
 

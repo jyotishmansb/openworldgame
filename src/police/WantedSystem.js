@@ -126,18 +126,12 @@ function triggerVehicleFinalExplosion(v) {
     v.vz = 0;
     v.vy = Math.max(v.vy || 0, 4.5);
     v.rollVel = (Math.random() < 0.5 ? 1 : -1) * 1.2;
-    if (v.body) {
-        if (!_wreckMat) _wreckMat = new THREE.MeshLambertMaterial({ color: '#1f2937' });
-        v.body.traverse((child) => {
-            if (child.isMesh) child.material = _wreckMat;
-        });
-    }
     if (v.riderVisual) {
         if (v.riderVisual.parent) v.riderVisual.parent.remove(v.riderVisual);
         v.riderVisual = null;
     }
 
-    // Eject player if inside the exploding vehicle
+    // Eject and re-parent player BEFORE blackening v.body so player rig never turns black or stays attached to wreck
     const p = state.player;
     if (p && p.vehicle === v) {
         p.vehicle = null;
@@ -147,12 +141,20 @@ function triggerVehicleFinalExplosion(v) {
         p.vy = 6.5;
         p.vx = rand(-5, 5);
         p.vz = rand(-5, 5);
-        if (p.rig) {
+        if (p.rig && p.rig.root) {
+            if (p.rig.root.parent !== scene) scene.add(p.rig.root);
             resetHumanRigPose(p.rig);
             p.rig.root.visible = true;
         }
         damagePlayer(25);
         showToast('💥 Vehicle exploded! Bail out!', '#ef4444');
+    }
+
+    if (v.body) {
+        if (!_wreckMat) _wreckMat = new THREE.MeshLambertMaterial({ color: '#1f2937' });
+        v.body.traverse((child) => {
+            if (child.isMesh) child.material = _wreckMat;
+        });
     }
 
     // Limit simultaneous large explosion effects to protect FPS
@@ -234,8 +236,9 @@ export function damageVehicle(v, amount, fromBomb = false) {
 }
 
 export function knockBarricade(b, vx, vz, vy = 8) {
-    if (!b || b.knocked) return;
+    if (!b) return;
     b.knocked = true;
+    b.settled = false;
     b.vx = vx;
     b.vy = vy;
     b.vz = vz;
@@ -285,6 +288,9 @@ export function triggerRecovery(type) {
             if (banner) banner.classList.remove('visible');
             const p = state.player;
             if (p) {
+                if (p.aircraft) {
+                    p.aircraft = null;
+                }
                 if (p.vehicle) {
                     scene.remove(p.vehicle.root);
                     const idx = state.vehicles.indexOf(p.vehicle);
@@ -297,9 +303,12 @@ export function triggerRecovery(type) {
                     resetHumanRigPose(p.rig);
                 }
                 p.hp = p.maxHp;
+                p._trainHitKill = false;
+                p._trainHitTimer = 0;
                 p.x = 0; p.z = 24; p.y = 0;
                 p.vx = 0; p.vy = 0; p.vz = 0;
                 p.yaw = Math.PI;
+                if (p.rig && p.rig.root) p.rig.root.rotation.set(0, p.yaw, 0);
                 p.invuln = 3.0;
                 p.attackCd = 0;
                 p.attackAnim = 0;

@@ -3,7 +3,7 @@ import { clamp, lerp, dist2D, rand, pick, lerpAngle } from '../utils/Math.js';
 import { sfx } from '../systems/Audio.js';
 import { showToast, spawnComicPopup } from '../ui/Notifications.js';
 import { acquireBulletMesh, spawnBurst, spawnVehicleEffectParticle } from '../systems/Pools.js';
-import { pushOutOfBuildings, sampleFlyoverSurface } from '../systems/Collision.js';
+import { pushOutOfBuildings, pushOutOfAircraft, sampleFlyoverSurface } from '../systems/Collision.js';
 import { resolveVehicleCollision, stepVehicleImpactMotion } from '../systems/VehicleCollision.js';
 import { spawnVehicle } from '../entities/VehicleManager.js';
 import { spawnNpc } from '../npc/NPCManager.js';
@@ -262,6 +262,7 @@ export function updateTrafficAndPoliceVehicles(dt, px, py, pz) {
         v.x = clamp(v.x + v.vx * dt, WORLD_WEST + 8, WORLD_EAST - 8);
         v.z = clamp(v.z + v.vz * dt, -WORLD_HALF + 8, WORLD_HALF - 8);
         pushOutOfBuildings(v, v.spec.radius, false);
+        pushOutOfAircraft(v, v.spec.radius * 0.8, false);
         stepVehicleImpactMotion(v, dt, false);
 
         const groundH = sampleFlyoverSurface(v.x, v.z, v.y).h;
@@ -321,27 +322,172 @@ export function updateTrafficAndPoliceVehicles(dt, px, py, pz) {
 export function updateBarricades(dt, px, py, pz) {
     const p = state.player;
     for (const b of state.barricades) {
+        if (b._hitCd > 0) b._hitCd = Math.max(0, b._hitCd - dt);
         if (b.friendlyTimer > 0) {
             b.friendlyTimer = Math.max(0, b.friendlyTimer - dt);
             b.mesh.rotation.y = lerp(b.mesh.rotation.y, b.rot + 1.35, dt * 6);
             continue;
         }
-        if (b.knocked) {
-            b.vy -= 26 * dt;
-            b.x += b.vx * dt; b.y = Math.max(0.25, b.y + b.vy * dt); b.z += b.vz * dt;
-            b.vx *= Math.pow(0.18, dt); b.vz *= Math.pow(0.18, dt);
-            b.mesh.position.set(b.x, b.y, b.z);
-            b.mesh.rotation.x += b.rx * dt; b.mesh.rotation.z += b.rz * dt;
-            continue;
+        if (b._throwIgnoreTimer > 0) {
+            b._throwIgnoreTimer = Math.max(0, b._throwIgnoreTimer - dt);
+            if (b._throwIgnoreTimer <= 0) b._throwIgnoreVeh = null;
         }
-        if (p.vehicle && py < 2.2 && dist2D(px, pz, b.x, b.z) < p.vehicle.spec.radius + 2.3) {
-            const pv = p.vehicle;
-            const mult = pv.spec.smash >= 3.0 ? 2.2 : 1.1;
-            knockBarricade(b, pv.vx * mult, pv.vz * mult, pv.spec.smash >= 3.0 ? 11 : 6.5);
-            sfx.crash(pv.spec.smash >= 3.0);
-            if (pv.spec.smash < 3.0) {
-                pv.vx *= 0.72; pv.vz *= 0.72;
-                pv.hp = Math.max(0, pv.hp - 5);
+        if (b.knocked && !b.settled) {
+            b.vy -= 24 * dt;
+            b.x += b.vx * dt;
+            b.y += b.vy * dt;
+            b.z += b.vz * dt;
+            b.vx *= Math.pow(0.38, dt);
+            b.vz *= Math.pow(0.38, dt);
+            b.mesh.rotation.x += b.rx * dt;
+            b.mesh.rotation.z += b.rz * dt;
+            b.mesh.position.set(b.x, b.y, b.z);
+            b.mesh.updateMatrix();
+            const e = b.mesh.matrix.elements;
+            const minRelY = -Math.abs(e[1]) * 2.6 + Math.min(0, e[5] * 1.42) - Math.abs(e[9]) * 0.5;
+            const groundY = sampleFlyoverSurface(b.x, b.z, b.y + 1.0).h;
+            const minPivotY = groundY - minRelY + 0.04;
+            if (b.y <= minPivotY) {
+                b.y = minPivotY;
+                b.mesh.position.y = b.y;
+                if (Math.abs(b.vy) > 3.2) {
+                    b.vy = -b.vy * 0.28;
+                    b.vx *= 0.45;
+                    b.vz *= 0.45;
+                    b.rx *= 0.4;
+                    b.rz *= 0.4;
+                } else {
+                    b.vx = 0; b.vy = 0; b.vz = 0;
+                    b.rx = 0; b.rz = 0;
+                    b.settled = true;
+                }
+            }
+        }
+
+        // Solid OBB collision so neither player nor vehicles pass through intact or knocked barricades
+        const yaw = b.mesh.rotation.y || 0;
+        const sinY = Math.sin(yaw);
+        const cosY = Math.cos(yaw);
+        const halfW = 2.6, halfD = 0.78;
+        const resolveBarricadeHit = (ent, r, isVeh) => {
+            if (!ent || Math.abs((ent.y || 0) - b.y) > 4.2) return;
+            if (isVeh && b._throwIgnoreVeh === ent && b._throwIgnoreTimer > 0) return;
+            const dx = ent.x - b.x;
+            const dz = ent.z - b.z;
+            if (dx * dx + dz * dz > (halfW + r + 2.0) ** 2) return;
+            const lx = dx * cosY - dz * sinY;
+            const lz = dx * sinY + dz * cosY;
+            const clx = clamp(lx, -halfW, halfW);
+            const clz = clamp(lz, -halfD, halfD);
+            const ex = lx - clx;
+            const ez = lz - clz;
+            const dSq = ex * ex + ez * ez;
+            if (dSq >= r * r) return;
+
+            let nlx, nlz, push;
+            if (dSq > 1e-5) {
+                const d = Math.sqrt(dSq);
+                nlx = ex / d;
+                nlz = ez / d;
+                push = r - d;
+            } else {
+                // Entity center penetrated inside OBB: push back along approach direction (never forward through)
+                const evx = ent.vx || 0;
+                const evz = ent.vz || 0;
+                const lvx = evx * cosY - evz * sinY;
+                const lvz = evx * sinY + evz * cosY;
+                if (Math.hypot(lvx, lvz) > 0.5) {
+                    const lSpd = Math.hypot(lvx, lvz);
+                    nlx = -lvx / lSpd;
+                    nlz = -lvz / lSpd;
+                } else {
+                    nlx = 0;
+                    nlz = lz >= 0 ? 1 : -1;
+                }
+                push = r + halfD * 0.5;
+            }
+
+            const wx = nlx * cosY + nlz * sinY;
+            const wz = -nlx * sinY + nlz * cosY;
+            const spd = Math.hypot(ent.vx || 0, ent.vz || 0);
+
+            // High-speed vehicle impact throws the barricade nearby in an arc
+            if (isVeh && spd >= 16 && (b._hitCd || 0) <= 0) {
+                const smash = ent.spec?.smash || 1.0;
+                const dirX = (ent.vx || 0) / spd;
+                const dirZ = (ent.vz || 0) / spd;
+                const sideSign = (lx >= 0 ? 1 : -1);
+                const sideX = -dirZ * sideSign;
+                const sideZ = dirX * sideSign;
+                const throwVx = dirX * Math.min(26, spd * 0.95) + sideX * rand(8, 13);
+                const throwVz = dirZ * Math.min(26, spd * 0.95) + sideZ * rand(8, 13);
+                knockBarricade(b, throwVx, throwVz, smash >= 3.0 ? 9.8 : 7.8);
+                b.x += dirX * 1.2 + sideX * 1.1;
+                b.z += dirZ * 1.2 + sideZ * 1.1;
+                pushOutOfBuildings(b, 1.2, false);
+                b.mesh.position.set(b.x, b.y, b.z);
+                b._hitCd = 0.3;
+                b._throwIgnoreVeh = ent;
+                b._throwIgnoreTimer = 0.25;
+                if (p && p.vehicle === ent) {
+                    sfx.crash(true);
+                    if (smash < 3.0) {
+                        ent.vx *= 0.82; ent.vz *= 0.82;
+                        ent.hp = Math.max(0, ent.hp - 4);
+                    }
+                } else {
+                    ent.vx *= 0.82; ent.vz *= 0.82;
+                }
+                spawnBurst(b.x, b.y + 0.6, b.z, '#cbd5e1', 7, 7, 0.35);
+                return;
+            }
+
+            ent.x += wx * push;
+            ent.z += wz * push;
+            if (isVeh && ent.root) ent.root.position.set(ent.x, ent.y || 0, ent.z);
+
+            const dot = (ent.vx || 0) * wx + (ent.vz || 0) * wz;
+            if (dot < 0) {
+                ent.vx -= wx * dot * 1.1;
+                ent.vz -= wz * dot * 1.1;
+            }
+
+            if (isVeh) {
+                // Keep barricade in front of the vehicle rather than letting the vehicle clip over it
+                b.x -= wx * Math.min(0.45, push * 0.4);
+                b.z -= wz * Math.min(0.45, push * 0.4);
+                pushOutOfBuildings(b, 1.2, false);
+                b.mesh.position.set(b.x, b.y, b.z);
+            }
+
+            if ((b._hitCd || 0) <= 0) {
+                if (isVeh && spd > 2.0) {
+                    const smash = ent.spec?.smash || 1.0;
+                    const mult = smash >= 3.0 ? 1.55 : 0.95;
+                    knockBarricade(b, (ent.vx || 0) * mult - wx * 5, (ent.vz || 0) * mult - wz * 5, smash >= 3.0 ? 3.8 : 2.8);
+                    b._hitCd = 0.16;
+                    if (p && p.vehicle === ent) {
+                        sfx.crash(smash >= 3.0);
+                        if (smash < 3.0) {
+                            ent.vx *= 0.65; ent.vz *= 0.65;
+                            ent.hp = Math.max(0, ent.hp - 5);
+                        }
+                    }
+                } else if (!isVeh && spd > 4.2) {
+                    knockBarricade(b, (ent.vx || 0) * 0.85 - wx * 4, (ent.vz || 0) * 0.85 - wz * 4, 3.0);
+                    b._hitCd = 0.3;
+                }
+            }
+        };
+
+        if (p && !p.vehicle && !p.aircraft && dist2D(px, pz, b.x, b.z) < 8) {
+            resolveBarricadeHit(p, 0.65, false);
+        }
+        if (state.vehicles) {
+            for (let vi = 0; vi < state.vehicles.length; vi++) {
+                const v = state.vehicles[vi];
+                if (!v || dist2D(v.x, v.z, b.x, b.z) > 10) continue;
+                resolveBarricadeHit(v, Math.max(1.5, (v.spec?.radius || 2.0) * 0.85), true);
             }
         }
     }

@@ -327,6 +327,38 @@ export function makeSignSprite(text, bg = '#16a34a', fg = '#ffffff') {
     return sp;
 }
 
+export function makeIslandDetailTexture(repeatX = 36, repeatY = 36) {
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 256;
+    const g = c.getContext('2d');
+    g.fillStyle = '#efefef';
+    g.fillRect(0, 0, 256, 256);
+
+    for (let i = 0; i < 65; i++) {
+        g.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.16)' : 'rgba(180,180,180,0.18)';
+        const px = (i * 73) % 256;
+        const py = (i * 139) % 256;
+        const rx = 12 + (i % 5) * 6;
+        const ry = 9 + ((i * 3) % 5) * 5;
+        g.beginPath();
+        g.ellipse(px, py, rx, ry, (i % 6) * 0.5, 0, Math.PI * 2);
+        g.fill();
+    }
+    for (let i = 0; i < 750; i++) {
+        g.fillStyle = i % 3 === 0 ? 'rgba(255,255,255,0.22)' : 'rgba(110,110,110,0.16)';
+        const x = (i * 59 + 13) % 256;
+        const y = (i * 107 + 29) % 256;
+        g.fillRect(x, y, 1 + (i % 2), 1 + ((i + 1) % 3));
+    }
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(repeatX, repeatY);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+}
+
 export function mountSignOnPole(parent, sp, x, y, z, groundY = 0) {
     const { mats } = engine;
     sp.position.set(x, y, z);

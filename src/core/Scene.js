@@ -13,33 +13,37 @@ export function initThree() {
     renderer.shadowMap.type = THREE.PCFShadowMap;
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color('#bae6fd');
-    scene.fog = new THREE.FogExp2('#bae6fd', 0.0020);
+    scene.background = new THREE.Color('#cbe7f8');
+    scene.fog = new THREE.FogExp2('#cbe7f8', 0.00145);
 
-    const camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerHeight, 0.4, 1080);
+    const camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerHeight, 0.4, 3200);
 
-    // Gradient sky dome (warm horizon -> crisp mid-sky -> deep zenith)
-    const skyGeo = new THREE.SphereGeometry(940, 18, 10);
+    // Gradient sky dome (warm luminous horizon -> crisp mid-sky -> deep zenith)
+    const skyR = 2600;
+    const skyGeo = new THREE.SphereGeometry(skyR, 28, 16);
     const posAttr = skyGeo.attributes.position;
     const skyColors = new Float32Array(posAttr.count * 3);
-    const cZenith = new THREE.Color('#0284c7');
+    const cZenith = new THREE.Color('#0369a1');
     const cMid = new THREE.Color('#38bdf8');
-    const cHorizon = new THREE.Color('#dbeafe');
+    const cHorizon = new THREE.Color('#cbe7f8');
+    const cHaze = new THREE.Color('#e0f2fe');
     const cWarm = new THREE.Color('#fde68a');
     const tmpCol = new THREE.Color();
     for (let i = 0; i < posAttr.count; i++) {
         const vx = posAttr.getX(i);
         const vy = posAttr.getY(i);
         const vz = posAttr.getZ(i);
-        const h = Math.max(0, Math.min(1, vy / 940));
-        if (h < 0.22) {
-            tmpCol.copy(cHorizon).lerp(cMid, h / 0.22);
+        const h = Math.max(0, Math.min(1, vy / skyR));
+        if (h < 0.24) {
+            tmpCol.copy(cHorizon).lerp(cMid, h / 0.24);
         } else {
-            tmpCol.copy(cMid).lerp(cZenith, (h - 0.22) / 0.78);
+            tmpCol.copy(cMid).lerp(cZenith, (h - 0.24) / 0.76);
         }
-        // Subtle warm sun glow on the horizon toward sunLight (65, 92, 52)
-        const sunDot = Math.max(0, (vx * 0.65 + vz * 0.52) / 940);
-        tmpCol.lerp(cWarm, Math.pow(sunDot, 3) * (1 - h) * 0.45);
+        // Soft luminous horizon mist band & warm sun glow toward sunLight (65, 92, 52)
+        const mistBand = Math.exp(-h * 16.0) * 0.45;
+        tmpCol.lerp(cHaze, mistBand);
+        const sunDot = Math.max(0, (vx * 0.65 + vz * 0.52) / skyR);
+        tmpCol.lerp(cWarm, Math.pow(sunDot, 3) * (1 - h) * 0.58);
         skyColors[i * 3] = tmpCol.r;
         skyColors[i * 3 + 1] = tmpCol.g;
         skyColors[i * 3 + 2] = tmpCol.b;
@@ -51,46 +55,101 @@ export function initThree() {
     );
     scene.add(skyDome);
 
-    // Extended outer sea & coastal horizon ring so ground/sea never end as a flat rectangle
+    // Warm sun disc & halo on the distant sky dome
+    const sunDisc = new THREE.Mesh(
+        new THREE.SphereGeometry(72, 16, 12),
+        new THREE.MeshBasicMaterial({ color: '#fef9c3', fog: false })
+    );
+    sunDisc.position.set(1480, 760, 1180);
+    const sunHalo = new THREE.Mesh(
+        new THREE.SphereGeometry(165, 16, 12),
+        new THREE.MeshBasicMaterial({ color: '#fde68a', transparent: true, opacity: 0.26, fog: false, depthWrite: false })
+    );
+    sunHalo.position.copy(sunDisc.position);
+    skyDome.add(sunDisc, sunHalo);
+
+    // Extended animated ocean disc with Fresnel sky reflection, sun shimmer & seamless horizon mist
+    const outerSeaMat = new THREE.ShaderMaterial({
+        fog: false,
+        uniforms: {
+            uTime: { value: 0 },
+            uCamPos: { value: new THREE.Vector3() },
+            uHorizonCol: { value: new THREE.Color('#cbe7f8') },
+            uSunCol: { value: new THREE.Color('#fde68a') }
+        },
+        vertexShader: `
+            varying vec3 vWorldPos;
+            void main() {
+                vec4 wp = modelMatrix * vec4(position, 1.0);
+                vWorldPos = wp.xyz;
+                gl_Position = projectionMatrix * viewMatrix * wp;
+            }
+        `,
+        fragmentShader: `
+            uniform float uTime;
+            uniform vec3 uCamPos;
+            uniform vec3 uHorizonCol;
+            uniform vec3 uSunCol;
+            varying vec3 vWorldPos;
+            void main() {
+                vec3 toCam = uCamPos - vWorldPos;
+                float dist = length(toCam.xz);
+                vec3 viewDir = normalize(toCam);
+
+                // Subtle multi-layered ocean swell & ripples
+                float w1 = sin(vWorldPos.x * 0.045 + uTime * 1.4) * cos(vWorldPos.z * 0.038 - uTime * 1.1);
+                float w2 = sin(vWorldPos.z * 0.11 - vWorldPos.x * 0.07 + uTime * 2.2) * 0.45;
+                vec3 n = normalize(vec3((w1 + w2) * 0.08, 1.0, (w1 - w2) * 0.08));
+
+                float fresnel = pow(1.0 - max(0.0, dot(viewDir, n)), 3.2);
+                vec3 deepCol = vec3(0.015, 0.25, 0.37);
+                vec3 shallowCol = vec3(0.055, 0.45, 0.56);
+                vec3 skyRefl = vec3(0.45, 0.78, 0.94);
+                vec3 seaCol = mix(deepCol, shallowCol, clamp(0.4 + w1 * 0.25, 0.0, 1.0));
+                seaCol = mix(seaCol, skyRefl, fresnel * 0.58);
+
+                // Sun specular shimmer path on the water
+                vec3 sunDir = normalize(vec3(0.65, 0.32, 0.52));
+                vec3 halfVec = normalize(sunDir + viewDir);
+                float spec = pow(max(0.0, dot(n, halfVec)), 72.0);
+                seaCol += uSunCol * spec * 0.85;
+
+                // Seamless blend into the atmospheric horizon (warm on sun side)
+                vec2 horDir = normalize(-toCam.xz + vec2(0.0001));
+                float sunSide = pow(max(0.0, dot(horDir, normalize(vec2(0.65, 0.52)))), 3.0);
+                vec3 horCol = mix(uHorizonCol, uSunCol, sunSide * 0.35);
+                float fogMix = smoothstep(550.0, 2450.0, dist);
+                vec3 col = mix(seaCol, horCol, fogMix);
+                gl_FragColor = vec4(col, 1.0);
+            }
+        `
+    });
     const outerSea = new THREE.Mesh(
-        new THREE.PlaneGeometry(2400, 2400),
-        new THREE.MeshLambertMaterial({ color: '#0e7490' })
+        new THREE.CircleGeometry(3000, 64),
+        outerSeaMat
     );
     outerSea.rotation.x = -Math.PI / 2;
     outerSea.position.y = -1.15;
     scene.add(outerSea);
 
-    // Instanced distant mountain/coastal ridge silhouette (1 draw call)
-    const ridgeMat = new THREE.MeshLambertMaterial({ color: '#475569' });
-    const ridgeGeo = new THREE.ConeGeometry(120, 80, 5);
-    const ridgeInst = new THREE.InstancedMesh(ridgeGeo, ridgeMat, 26);
     const dummy = new THREE.Object3D();
-    for (let ri = 0; ri < 26; ri++) {
-        const ang = (ri / 26) * Math.PI * 2;
-        const distR = 780 + (ri % 3) * 60;
-        dummy.position.set(Math.cos(ang) * distR, 26 + (ri % 4) * 7, Math.sin(ang) * distR);
-        dummy.scale.set(1.2 + (ri % 3) * 0.35, 0.8 + (ri % 4) * 0.3, 1.0);
-        dummy.rotation.set(0, ang, 0);
-        dummy.updateMatrix();
-        ridgeInst.setMatrixAt(ri, dummy.matrix);
-    }
-    ridgeInst.instanceMatrix.needsUpdate = true;
-    scene.add(ridgeInst);
 
-    // Instanced lightweight cloud puffs (1 draw call)
-    const cloudMat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.74 });
+    // Instanced lightweight cloud puffs (near + distant horizon clouds in 1 draw call)
+    const cloudMat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.76 });
     const cloudGeo = new THREE.SphereGeometry(14, 6, 4);
-    const cloudInst = new THREE.InstancedMesh(cloudGeo, cloudMat, 36);
+    const cloudInst = new THREE.InstancedMesh(cloudGeo, cloudMat, 66);
     let cIdx = 0;
-    for (let ci = 0; ci < 12; ci++) {
-        const ang = (ci / 12) * Math.PI * 2 + 0.2;
-        const rad = 240 + (ci % 3) * 165;
+    for (let ci = 0; ci < 22; ci++) {
+        const isFar = ci >= 12;
+        const ang = (ci / (isFar ? 10 : 12)) * Math.PI * 2 + (isFar ? 0.55 : 0.2);
+        const rad = isFar ? (760 + (ci % 3) * 180) : (240 + (ci % 3) * 165);
         const cx = Math.cos(ang) * rad;
-        const cy = 108 + (ci % 4) * 10;
+        const cy = isFar ? (118 + (ci % 3) * 14) : (108 + (ci % 4) * 10);
         const cz = Math.sin(ang) * rad;
+        const sc = isFar ? 1.85 : 1.0;
         for (let pi = 0; pi < 3; pi++) {
-            dummy.position.set(cx + (pi - 1) * 16, cy + (pi === 1 ? 4 : 0), cz + (pi % 2) * 6);
-            dummy.scale.set(1.4, 0.55, 1.0);
+            dummy.position.set(cx + (pi - 1) * 16 * sc, cy + (pi === 1 ? 4 * sc : 0), cz + (pi % 2) * 6 * sc);
+            dummy.scale.set(1.4 * sc, 0.55 * sc, 1.0 * sc);
             dummy.rotation.set(0, 0, 0);
             dummy.updateMatrix();
             cloudInst.setMatrixAt(cIdx++, dummy.matrix);
@@ -247,7 +306,7 @@ export function initThree() {
     scene.add(muzzleFlashMesh);
 
     Object.assign(engine, {
-        renderer, scene, camera, sunLight, geos, mats, truckBackTex,
+        renderer, scene, camera, sunLight, skyDome, outerSea, outerSeaMat, geos, mats, truckBackTex,
         aimReticleGroup, aimReticleRing, aimReticleDot, aimLaserLine,
         bombArcLine, bombLandingRing, muzzleFlashMesh
     });

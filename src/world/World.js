@@ -123,7 +123,7 @@ export function buildMetropolis() {
                 const isCore = Math.abs(bx) < 120 && Math.abs(bz) < 120;
                 const h = rand(9, 22) + (isCore ? 10 : 0);
                 _pendingBuildings.push({ bx, bz, w: s.w, h, d: s.d, fi: (bIdx * 3 + si) % 3 });
-                state.buildings.push({ x: bx, z: bz, hw: s.w / 2 + 0.25, hd: s.d / 2 + 0.25 });
+                state.buildings.push({ x: bx, z: bz, hw: s.w / 2 + 0.25, hd: s.d / 2 + 0.25, topY: h });
             });
 
             _pendingTrees.push({

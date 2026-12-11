@@ -22,6 +22,7 @@ import { updateTrafficAndPoliceVehicles, updateBarricades } from '../npc/Traffic
 import { updateNpcs } from '../npc/NPCBehavior.js';
 import { updateCashNotes, updateCashPickups } from '../npc/NPCManager.js';
 import { updateMission } from '../missions/MissionManager.js';
+import { updateWestTrain, updateWestSkyscraper, updateWestTowerFire } from '../world/WestIsland.js';
 import { updateCamera } from './Camera.js';
 import { syncHUD } from '../ui/HUD.js';
 import { engine, state } from './State.js';
@@ -88,7 +89,7 @@ export function updateSimulation(dt) {
         }
     }
     if (p.aircraft) {
-        const ctrlHint = p.aircraft.spec.isHeli ? 'W/S Move • Space/C Alt • Q/X Strafe' : 'W/S Throttle • A/D Turn • Space/C Pitch';
+        const ctrlHint = p.aircraft.spec.isHeli ? 'W/S Move • A/D Turn • Space/C Alt • [L] Land' : 'W/S Throttle • A/D Turn • Space/C Pitch • [L] Land';
         ui.enterPill.textContent = `${p.aircraft.spec.icon} ${ctrlHint} • [F] Exit`;
         ui.enterPill.classList.add('visible');
     } else if (state.nearAircraft) {
@@ -133,17 +134,26 @@ export function updateSimulation(dt) {
     }
     if (ui.rallyPill) ui.rallyPill.classList.remove('visible');
 
-    // Gradual health loss only when player is deep in sea/river water (not near the shore)
-    if (state.mode === 'PLAYING' && !p.aircraft && py <= RIVER_WATER_Y - 0.55 && (px > 294 || px < -294)) {
-        const drainRate = p.vehicle ? 3.5 : 4.5;
+    // Health loss when player is deep in sea/river water (fast drain if aircraft falls in water)
+    const inSeaBounds = px > 294 || px < -294 || pz > 300 || pz < -300;
+    const inDeepWater = p.aircraft
+        ? (py <= RIVER_WATER_Y - 0.25 && inSeaBounds)
+        : (py <= RIVER_WATER_Y - 0.55 && (px > 294 || px < -294));
+    if (state.mode === 'PLAYING' && inDeepWater) {
+        const drainRate = p.aircraft ? 22.0 : (p.vehicle ? 3.5 : 4.5);
         p.hp = Math.max(0, p.hp - drainRate * dt);
         p._waterWarnCd = Math.max(0, (p._waterWarnCd || 0) - dt);
-        if (Math.random() < dt * 7) {
-            spawnBurst(px, RIVER_WATER_Y + 0.25, pz, '#7dd3fc', 2, 3.2, 0.35);
+        if (Math.random() < dt * (p.aircraft ? 12 : 7)) {
+            spawnBurst(px, RIVER_WATER_Y + 0.25, pz, '#7dd3fc', p.aircraft ? 4 : 2, p.aircraft ? 5.2 : 3.2, 0.4);
         }
         if (p._waterWarnCd <= 0) {
-            p._waterWarnCd = 2.6;
-            showToast('🌊 Deep Sea Water! Health draining — get back to shore!', '#38bdf8');
+            p._waterWarnCd = p.aircraft ? 1.8 : 2.6;
+            showToast(
+                p.aircraft
+                    ? '🌊 Aircraft in water! Health draining fast!'
+                    : '🌊 Deep Sea Water! Health draining — get back to shore!',
+                '#38bdf8'
+            );
         }
         if (p.hp <= 0) {
             triggerRecovery('WASTED');
@@ -173,6 +183,9 @@ export function updateSimulation(dt) {
     updateBullets(dt);
     updateBombs(dt);
     updateTrafficAndPoliceVehicles(dt, px, py, pz);
+    updateWestTrain(dt);
+    updateWestSkyscraper(dt);
+    updateWestTowerFire(dt);
     updateBarricades(dt, px, py, pz);
     updateNpcs(dt, px, py, pz);
     updateCashNotes(dt);

@@ -45,8 +45,7 @@ export function buildKabzaPlots(city) {
         { id: 1, name: 'Midtown Corner Lot', x: 84, z: -84 },
         { id: 2, name: 'West End Open Plot', x: -84, z: 84 },
         { id: 3, name: 'Dweep Central Plot', x: 685, z: -16, y: 1.55 },
-        { id: 4, name: 'Airport Road Plot', x: 712, z: -16, y: 1.55 },
-        { id: 5, name: 'Paschim Harbour Plot', x: -625, z: 10, y: 2.1 }
+        { id: 4, name: 'Airport Road Plot', x: 712, z: -16, y: 1.55 }
     ];
 
     // Procedural patchy dirt, gravel & dry-grass ground texture for vacant plots
@@ -403,7 +402,7 @@ export function buildKabzaPlots(city) {
 
         if (isUnlocked) {
             setKabzaPlotStageVisuals(plot, 100);
-            state.buildings.push({ x: plot.x, z: plot.z, hw: 11.6, hd: 11.6 });
+            state.buildings.push({ x: plot.x, z: plot.z, hw: 11.6, hd: 11.6, topY: (plot.y || 0) + 4.2 });
         } else {
             setKabzaPlotStageVisuals(plot, 0);
         }
@@ -874,7 +873,7 @@ export function finishKabzaMission(success, reason) {
     if (success) {
         k.plot.unlocked = true;
         setKabzaPlotStageVisuals(k.plot, 100);
-        state.buildings.push({ x: k.plot.x, z: k.plot.z, hw: 11.6, hd: 11.6, isKabzaBuilding: true });
+        state.buildings.push({ x: k.plot.x, z: k.plot.z, hw: 11.6, hd: 11.6, topY: (k.plot.y || 0) + 4.2, isKabzaBuilding: true });
         buildBuildingSpatialGrid();
 
         const reward = 10000;
@@ -897,7 +896,7 @@ export function finishKabzaMission(success, reason) {
         sfx.wasted();
         setNews('KABZA FOILED: Rival gang & bulldozer flattened the boundary wall!');
         if (ui.kabzaResultModal) {
-            ui.kabzaResultTitle.textContent = '💥 KABZA FAILED!';
+            ui.kabzaResultTitle.textContent = '💥Land Grab (Kabza) FAILED!';
             ui.kabzaResultTitle.style.color = '#ef4444';
             ui.kabzaResultDesc.textContent = reason || 'Bhai, zameen haath se nikal gayi! Try again and protect Raju!';
             if (ui.kabzaRetryBtn) ui.kabzaRetryBtn.style.display = 'none';
@@ -1124,7 +1123,7 @@ export function updateKabzaMission(dt) {
                 if (state.stars > 0) {
                     ui.kabzaPromptPill.textContent = `🔒 ZAMEEN KABZA LOCKED — Lose Wanted (${'★'.repeat(state.stars)})`;
                 } else {
-                    ui.kabzaPromptPill.textContent = `[E] KABZA KARO — ZAMEEN KABZA (${nearPlot.name})`;
+                    ui.kabzaPromptPill.textContent = `[E] LAND GRAB, ZAMEEN KABZA (${nearPlot.name})`;
                 }
                 ui.kabzaPromptPill.classList.add('visible');
             } else {

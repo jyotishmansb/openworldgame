@@ -116,6 +116,7 @@ export function handleEnterExitVehicle() {
         const a = p.aircraft;
         a.driver = null;
         a.engineOn = false;
+        a.landingMode = false;
         if (p.rig.root.parent !== scene) scene.add(p.rig.root);
         p.rig.root.visible = true;
         resetHumanRigPose(p.rig);

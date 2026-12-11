@@ -1,5 +1,5 @@
 export const WORLD_HALF = 308; // 616 x 616 expansive metropolis!
-export const WORLD_WEST = -880; // Extended West Channel + Paschim Tapu Island!
+export const WORLD_WEST = -960; // Extended West Channel + Larger Paschim Tapu Island!
 export const WORLD_EAST = 920; // Extended East Riverbank + Dweep Nagar River Island!
 export const ISLAND_CENTER = { x: 690, z: -20 };
 export const BRIDGE_Z = -56;
@@ -191,4 +191,10 @@ export const CONTAINER_YARD_POS = { x: -224, z: -112 };
 export const LAKESIDE_GHAT_POS = { x: 112, z: -224 };
 export const PETROL_PUMP_POS = { x: -112, z: 112 };
 export const PETROL_PUMP2_POS = { x: 224, z: 112 };
+
+export const NPC_CASH_DROP_CONFIG = {
+    ped: { chance: 0.25, min: 60, max: 180 },
+    goon: { chance: 0.45, min: 150, max: 350 },
+    cop: { chance: 0.15, min: 100, max: 250 }
+};
 

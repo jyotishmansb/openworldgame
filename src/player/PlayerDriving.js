@@ -5,7 +5,7 @@ import { ui } from '../ui/DOM.js';
 import { showToast, setNews, spawnComicPopup } from '../ui/Notifications.js';
 import { spawnBurst } from '../systems/Pools.js';
 import { getRiverTerrainHeight } from '../systems/Terrain.js';
-import { pushOutOfBuildings, sampleFlyoverSurface } from '../systems/Collision.js';
+import { pushOutOfBuildings, pushOutOfAircraft, sampleFlyoverSurface } from '../systems/Collision.js';
 import { stepVehicleImpactMotion } from '../systems/VehicleCollision.js';
 import { handleEnterExitVehicle } from '../entities/VehicleManager.js';
 import { spillSandCargo } from '../missions/SandMining.js';
@@ -121,6 +121,7 @@ export function updatePlayerDriving(dt, v) {
     if (ui.stuntPill) ui.stuntPill.classList.toggle('visible', !v.grounded && v.airtime > 0.22 && !!v._stuntEligible);
 
     pushOutOfBuildings(v, sp.radius, true);
+    pushOutOfAircraft(v, sp.radius * 0.8, true);
     stepVehicleImpactMotion(v, dt, true);
 
     p.x = v.x; p.y = v.y; p.z = v.z; p.yaw = v.yaw;

@@ -180,6 +180,8 @@ export function spawnInitialTrafficAndCrowd() {
     wIslBike.isWestIslandTraffic = true;
     spawnVehicle('suv', -725, 114, 0.8, false, '#1e293b');
     spawnVehicle('jcb', -550, -8, -0.4, false);
+    spawnVehicle('jcb', -686, -98, 0.2, false);
+    spawnVehicle('jcb', -632, 98, Math.PI, false);
     spawnVehicle('auto', -568, 108, 1.1, false);
 
     [

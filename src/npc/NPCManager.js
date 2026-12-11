@@ -1,7 +1,9 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.164.1/build/three.module.js';
+import { NPC_CASH_DROP_CONFIG } from '../config/constants.js';
 import { clamp, dist2D, rand, randInt, pick } from '../utils/Math.js';
 import { sfx } from '../systems/Audio.js';
-import { setNews, spawnComicPopup } from '../ui/Notifications.js';
+import { showToast, setNews, spawnComicPopup } from '../ui/Notifications.js';
+import { syncHUD } from '../ui/HUD.js';
 import { flipBillboard, makeSignSprite } from '../utils/Textures.js';
 import { spawnBurst } from '../systems/Pools.js';
 import { createHumanRig } from '../entities/HumanRig.js';
@@ -98,6 +100,10 @@ export function spawnNpc(role, x, z) {
     rig.root.position.set(x, 0, z);
     scene.add(rig.root);
 
+    const cashCfg = NPC_CASH_DROP_CONFIG[role] || NPC_CASH_DROP_CONFIG.ped;
+    const carriesCash = Math.random() < cashCfg.chance;
+    const cashDropAmount = carriesCash ? Math.round(randInt(cashCfg.min, cashCfg.max) / 10) * 10 : 0;
+
     const npc = {
         role,
         rig,
@@ -121,6 +127,9 @@ export function spawnNpc(role, x, z) {
         walkPhase: rand(0, 6.28),
         homeX: x, homeZ: z,
         missionGoon: false,
+        cashDropAmount,
+        cashDropped: false,
+        defeatedByPlayer: false,
         combatStance: rand(0, 6.28),
         combatDistance: rand(2.4, 3.8),
         combatCircleDir: Math.random() > 0.5 ? 1 : -1,
@@ -139,13 +148,68 @@ export function spawnNpc(role, x, z) {
     return npc;
 }
 
+const MAX_CASH_PICKUPS = 18;
+const _cashLabelMatCache = new Map();
+
+function getCashLabelMaterial(amount) {
+    if (_cashLabelMatCache.has(amount)) return _cashLabelMatCache.get(amount);
+    const c = document.createElement('canvas');
+    c.width = 128;
+    c.height = 48;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.82)';
+    ctx.beginPath();
+    ctx.roundRect(6, 6, 116, 36, 10);
+    ctx.fill();
+    ctx.strokeStyle = '#4ade80';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    ctx.fillStyle = '#4ade80';
+    ctx.font = 'bold 22px "Segoe UI", system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(`₹${amount}`, 64, 25);
+    const tex = new THREE.CanvasTexture(c);
+    const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false });
+    _cashLabelMatCache.set(amount, mat);
+    return mat;
+}
+
+function isAnyMissionActivated() {
+    const pv = state.player && state.player.vehicle;
+    const sandActive = !!(pv && pv.kind === 'tipper' && pv.sandMissionActive);
+    return !!(state.kabza || state.paperLeak || state.airportMission || sandActive);
+}
+
+/** Drop a single cash pickup when a cash-carrying NPC is defeated by the player outside active missions. */
+export function tryDropNpcCash(n) {
+    if (!n || n.cashDropped || !n.defeatedByPlayer || n.hp > 0) return;
+    if ((n.cashDropAmount || 0) <= 0) return;
+    if (isAnyMissionActivated()) return;
+    n.cashDropped = true;
+    spawnCashPickup(n.x + rand(-0.65, 0.65), n.z + rand(-0.65, 0.65), n.cashDropAmount);
+}
+
 export function spawnCashPickup(x, z, amount) {
     const { geos, mats, scene } = engine;
-    const m = new THREE.Mesh(geos.note, mats.cash);
-    m.scale.set(1.5, 1.5, 1.5);
-    m.position.set(x, 0.75, z);
-    scene.add(m);
-    state.cashPickups.push({ mesh: m, x, z, amount, life: 32.0 });
+    while (state.cashPickups.length >= MAX_CASH_PICKUPS) {
+        const oldest = state.cashPickups.shift();
+        if (oldest && oldest.mesh) scene.remove(oldest.mesh);
+    }
+    const grp = new THREE.Group();
+    grp.position.set(x, 0.72, z);
+
+    const noteMesh = new THREE.Mesh(geos.note, mats.cash);
+    noteMesh.scale.set(1.5, 1.5, 1.5);
+    grp.add(noteMesh);
+
+    const label = new THREE.Sprite(getCashLabelMaterial(amount));
+    label.position.set(0, 0.78, 0);
+    label.scale.set(1.45, 0.55, 1);
+    grp.add(label);
+
+    scene.add(grp);
+    state.cashPickups.push({ mesh: grp, noteMesh, x, z, amount, life: 28.0 });
 }
 
 export function updateCashNotes(dt) {
@@ -247,16 +311,20 @@ export function updateCashNotes(dt) {
 
 export function updateCashPickups(dt, px, pz) {
     const { scene } = engine;
+    const canCollect = !(state.player && state.player.aircraft);
     for (let i = state.cashPickups.length - 1; i >= 0; i--) {
         const cp = state.cashPickups[i];
         cp.life -= dt;
-        cp.mesh.rotation.y += 3.2 * dt;
-        cp.mesh.position.y = 0.72 + Math.sin(state.time * 4 + i) * 0.2;
+        if (cp.noteMesh) cp.noteMesh.rotation.y += 3.2 * dt;
+        else cp.mesh.rotation.y += 3.2 * dt;
+        cp.mesh.position.y = 0.72 + Math.sin(state.time * 4 + i) * 0.16;
 
-        if (dist2D(px, pz, cp.x, cp.z) < 3.8) {
+        if (canCollect && dist2D(px, pz, cp.x, cp.z) < 3.0) {
             state.cash += cp.amount;
             state.stats.cashCollected += cp.amount;
             sfx.cash();
+            syncHUD();
+            showToast(`+₹${cp.amount}`, '#4ade80');
             spawnComicPopup(cp.x, 2.0, cp.z, `+₹${cp.amount}`, '#4ade80');
             scene.remove(cp.mesh);
             state.cashPickups.splice(i, 1);

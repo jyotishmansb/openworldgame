@@ -78,9 +78,20 @@ export function buildBribeOffices(city) {
         netaGroup.add(flagPole, flagCloth);
     });
 
-    const bbTex = makeBillboardTexture('NETAJI BAILOUT HQ', 'INSTANT CASE DISMISSAL', '#1d4ed8', '#fef08a');
-    const bbBoard = new THREE.Mesh(new THREE.BoxGeometry(8.2, 3.2, 0.28), new THREE.MeshLambertMaterial({ map: bbTex }));
-    bbBoard.position.set(0, 9.6, -2.4);
+    const bbTex = makeBillboardTexture('POLITICAL NETA HOUSE', 'BC PARTY HQ', '#1d4ed8', '#fef08a');
+    const bbBoard = new THREE.Mesh(new THREE.BoxGeometry(11.2, 4.2, 0.3), new THREE.MeshLambertMaterial({ map: bbTex }));
+    bbBoard.position.set(0, 9.9, -2.35);
+    const bbFrame = new THREE.Mesh(
+        new THREE.BoxGeometry(11.65, 4.65, 0.22),
+        new THREE.MeshStandardMaterial({ color: '#facc15', roughness: 0.35, metalness: 0.45 })
+    );
+    bbFrame.position.set(0, 9.9, -2.42);
+    const bbLightBar = new THREE.Mesh(
+        new THREE.BoxGeometry(10.8, 0.18, 0.45),
+        new THREE.MeshBasicMaterial({ color: '#fef08a' })
+    );
+    bbLightBar.position.set(0, 12.15, -2.18);
+    netaGroup.add(bbFrame, bbLightBar);
 
     const nRing = new THREE.Mesh(
         new THREE.RingGeometry(6.5, 8.0, 24),
@@ -96,8 +107,9 @@ export function buildBribeOffices(city) {
     nBeacon.position.set(0, 34, 3.5);
     nBeacon.visible = false;
 
-    const nSign = makeSignSprite('🏛️ NETA OFFICE (INSTANT BAILOUT)', '#16a34a', '#ffffff');
-    mountSignOnPole(netaGroup, nSign, 0, 12.6, -2.4, 11.2);
+    const nSign = makeSignSprite('🏛️ NETA OFFICE (INSTANT BAIL)', '#16a34a', '#ffffff');
+    nSign.scale.multiplyScalar(1.4);
+    mountSignOnPole(netaGroup, nSign, 0, 13.4, -2.35, 12.1);
 
     netaGroup.add(nPlinth, nSteps, nCarpet, nBody, nSaffronBand, nGreenBand, nRoof, nDoor, portico, porticoTrim, domeBase, dome, finial, bbBoard, nRing, nBeacon);
     city.add(netaGroup);

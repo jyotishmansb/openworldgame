@@ -29,7 +29,7 @@
             <div class="full-map-card">
                 <div class="full-map-header">
                     <div>
-                        <div class="full-map-title">🗺️ DALAL RAJ — CITY GPS &amp; WAYPOINT MAP</div>
+                        <div class="full-map-title">🗺️CITY GPS &amp; WAYPOINT MAP</div>
                         <div id="fullMapStatus" style="font-size:11px;color:#94a3b8;font-weight:700;">Click or tap
                             anywhere on the map to set a GPS waypoint</div>
                     </div>
@@ -37,8 +37,8 @@
                         <button class="map-btn" id="mapZoomInBtn" title="Zoom In">➕</button>
                         <button class="map-btn" id="mapZoomOutBtn" title="Zoom Out">➖</button>
                         <button class="map-btn" id="mapZoomResetBtn" title="Reset View">⟲ Fit</button>
-                        <button class="map-btn clear" id="clearWaypointBtn">🗑️ Clear Waypoint</button>
-                        <button class="map-btn close" id="closeMapBtn">✕ Close [ESC]</button>
+                        <button class="map-btn clear" id="clearWaypointBtn">🗑️ Clear</button>
+                        <button class="map-btn close" id="closeMapBtn">✕ [ESC]</button>
                     </div>
                 </div>
                 <div class="full-map-body">
@@ -170,7 +170,7 @@
                                 <span class="star">★</span>
                                 <span class="star">★</span>
                             </div>
-                            <div class="cash-val" id="cashVal"><span>₹</span> 3,000</div>
+                            <div class="cash-val" id="cashVal"><span>₹</span> 0</div>
                         </div>
                         <div id="wantedObj"></div>
 
@@ -200,12 +200,16 @@
 
                 <div class="actions-bar">
                     <div id="mobileActions">
+                        <button class="m-act-btn m-key-btn m-hidden" id="mBtnE" title="Interact [E]">E</button>
+                        <button class="m-act-btn m-key-btn m-hidden" id="mBtnB" title="Bribe [B]">B</button>
+                        <button class="m-act-btn m-key-btn m-hidden" id="mBtnV" title="Hafta [V]">V</button>
                         <button class="m-act-btn" id="mBtnEnter" title="Enter / Exit">🚗</button>
                         <button class="m-act-btn" id="mBtnSprint" title="Sprint / Boost">⚡</button>
                         <button class="m-act-btn" id="mBtnKick" title="Kick">🦵</button>
                         <button class="m-act-btn m-air-btn" id="mBtnClimb" title="Climb">⬆️</button>
                         <button class="m-act-btn m-air-btn" id="mBtnDesc" title="Descend">⬇️</button>
-                        <button class="m-act-btn m-primary" id="mBtnAttack" title="Attack / Shoot">✊</button>
+                        <button class="m-act-btn m-air-btn" id="mBtnLand" title="Auto Land [L]">🛬</button>
+                        <button class="m-act-btn m-primary" id="mBtnJump" title="Jump">⏫</button>
                     </div>
                     <button class="act-btn weapon-modern" id="btnWeapon">
                         <div class="act-t"><span class="act-n" id="btnWeaponLbl">✊ Fists</span><span class="act-s"

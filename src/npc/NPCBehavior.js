@@ -7,7 +7,7 @@ import { showToast, spawnComicPopup } from '../ui/Notifications.js';
 import { acquireBulletMesh, spawnBurst } from '../systems/Pools.js';
 import { pointInsideBuilding, pushOutOfBuildings, sampleFlyoverSurface } from '../systems/Collision.js';
 import { resetHumanRigPose } from '../entities/HumanRig.js';
-import { spawnNpc } from './NPCManager.js';
+import { spawnNpc, tryDropNpcCash } from './NPCManager.js';
 import { addHeat, clearWantedStars, damagePlayer, damageVehicle, isSandRunActive, triggerRecovery } from '../police/WantedSystem.js';
 import { damageKabzaWallSection, damageRajuMistri } from '../missions/KabzaMission.js';
 import { MEDIA_INCIDENT_WEIGHTS, reportMediaIncident } from '../missions/PaperLeakMission.js';
@@ -74,6 +74,10 @@ export function hitNpc(n, dmg, kbx, kbz, isHeavy = false, attackType = 'punch') 
 
     n.hp -= dmg;
     n.hitFlash = 0.22;
+    if (n.hp <= 0) {
+        n.defeatedByPlayer = true;
+        tryDropNpcCash(n);
+    }
     if (n.role === 'cop') {
         reportMediaIncident('FIGHTING_POLICE', n.x, n.z, MEDIA_INCIDENT_WEIGHTS.FIGHTING_POLICE, 'Fighting a police officer in public!');
     } else {
@@ -396,6 +400,10 @@ export function updateNpcs(dt, px, py, pz) {
             if (dVeh < hitRadius && pvSpd > 4.5) {
                 const impactDmg = Math.round(pvSpd * 4.2 * (pv.spec.smash >= 3.0 ? 2.5 : 1.0));
                 n.hp -= impactDmg;
+                if (n.hp <= 0) {
+                    n.defeatedByPlayer = true;
+                    tryDropNpcCash(n);
+                }
 
                 const impactAngle = Math.atan2(n.z - pv.z, n.x - pv.x);
                 const throwSpeed = pvSpd * (pv.spec.smash >= 3.0 ? 1.6 : 1.15) + rand(3, 7);

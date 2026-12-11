@@ -17,6 +17,7 @@ import { tryCollectHafta, loadHaftaProgress, resetHaftaProgress } from './missio
 import { handleShopVehicleImpact } from './world/DestructibleShops.js';
 import { createPlayerEntity } from './entities/HumanRig.js';
 import { spawnVehicle, handleEnterExitVehicle } from './entities/VehicleManager.js';
+import { toggleAircraftLanding } from './entities/Aircraft.js';
 import { buildMetropolis } from './world/World.js';
 import { spawnInitialTrafficAndCrowd } from './world/Population.js';
 import { assignNextMission } from './missions/MissionManager.js';
@@ -57,7 +58,7 @@ export function startNewCampaign() {
     state.mode = 'PLAYING';
     state.freeRoam = false;
     state.won = false;
-    state.cash = 3000;
+    state.cash = 0;
     state.influence = 0;
     state.heat = 0;
     state.stars = 0;
@@ -74,7 +75,7 @@ export function startNewCampaign() {
     state.stats = {
         vehiclesStolen: 0,
         peopleBeaten: 0,
-        cashCollected: 3000,
+        cashCollected: 0,
         bribesPaid: 0,
         tendersFixed: 0,
         peakStars: 0,
@@ -454,6 +455,9 @@ if (ui.btnHorn) {
 }
 
 // --- Touch Virtual Joystick (Mobile Multitouch) ---
+const _joyTap = { x: 0, y: 0, t: 0, moved: false };
+let _mouseJoyDown = false;
+
 function handleJoyTouch(e) {
     if (!ui.joyBase || !ui.joyKnob) return;
     const rect = ui.joyBase.getBoundingClientRect();
@@ -462,6 +466,9 @@ function handleJoyTouch(e) {
     const cy = rect.top + rect.height / 2;
     const touch = Array.from(e.touches).find(t => t.identifier === joy.id);
     if (!touch) return;
+    if (Math.hypot(touch.clientX - _joyTap.x, touch.clientY - _joyTap.y) > 10) {
+        _joyTap.moved = true;
+    }
     const maxR = rect.width / 2;
     let dx = touch.clientX - cx;
     let dy = touch.clientY - cy;
@@ -488,7 +495,12 @@ if (ui.touchJoyWrap) {
     ui.touchJoyWrap.addEventListener('touchstart', (e) => {
         e.preventDefault();
         if (joy.id === null && e.changedTouches.length > 0) {
-            joy.id = e.changedTouches[0].identifier;
+            const t = e.changedTouches[0];
+            joy.id = t.identifier;
+            _joyTap.x = t.clientX;
+            _joyTap.y = t.clientY;
+            _joyTap.t = performance.now();
+            _joyTap.moved = false;
             handleJoyTouch(e);
         }
     }, { passive: false });
@@ -500,11 +512,33 @@ if (ui.touchJoyWrap) {
     }, { passive: false });
     const onJoyRelease = (e) => {
         if (joy.id !== null && Array.from(e.changedTouches).some(t => t.identifier === joy.id)) {
+            const wasTap = !_joyTap.moved && (performance.now() - _joyTap.t) < 320;
             resetJoystick();
+            if (wasTap && e.type === 'touchend') performAttack();
         }
     };
     window.addEventListener('touchend', onJoyRelease, { passive: true });
     window.addEventListener('touchcancel', onJoyRelease, { passive: true });
+
+    // Support clicking the virtual joystick with mouse/pointer in mobile layout
+    ui.touchJoyWrap.addEventListener('pointerdown', (e) => {
+        if (e.pointerType === 'touch') return;
+        e.stopPropagation();
+        _mouseJoyDown = true;
+        _joyTap.x = e.clientX;
+        _joyTap.y = e.clientY;
+        _joyTap.t = performance.now();
+        _joyTap.moved = false;
+    });
+    window.addEventListener('pointermove', (e) => {
+        if (!_mouseJoyDown || e.pointerType === 'touch') return;
+        if (Math.hypot(e.clientX - _joyTap.x, e.clientY - _joyTap.y) > 10) _joyTap.moved = true;
+    });
+    window.addEventListener('pointerup', (e) => {
+        if (!_mouseJoyDown || e.pointerType === 'touch') return;
+        _mouseJoyDown = false;
+        if (!_joyTap.moved && (performance.now() - _joyTap.t) < 320) performAttack();
+    });
 }
 
 // --- Mobile Action Buttons (Multitouch-Safe) ---
@@ -524,19 +558,25 @@ function bindMobileHoldButton(el, onStart, onEnd) {
     el.addEventListener('touchcancel', release, { passive: false });
 }
 
-bindMobileHoldButton(ui.mBtnAttack, () => {
-    const p = state.player;
-    if (p && p.weapon === 3) aimState.holdingFire = true;
-    performAttack();
-}, () => {
-    aimState.holdingFire = false;
+bindMobileHoldButton(ui.mBtnJump, () => { keys['Space'] = true; }, () => { keys['Space'] = false; });
+bindMobileHoldButton(ui.mBtnE, () => {
+    tryStreetPoliceBribe() || tryOfficeBribe() || tryStartKabza() || tryStartOrDeliverPaperLeak() || tryStartSandMining() || tryEatChaiSamosa() || tryCollectHafta();
 });
+bindMobileHoldButton(ui.mBtnB, () => triggerBribe());
+bindMobileHoldButton(ui.mBtnV, () => tryCollectHafta());
+if (ui.mBtnE) ui.mBtnE.addEventListener('click', () => {
+    tryStreetPoliceBribe() || tryOfficeBribe() || tryStartKabza() || tryStartOrDeliverPaperLeak() || tryStartSandMining() || tryEatChaiSamosa() || tryCollectHafta();
+});
+if (ui.mBtnB) ui.mBtnB.addEventListener('click', () => triggerBribe());
+if (ui.mBtnV) ui.mBtnV.addEventListener('click', () => tryCollectHafta());
 
 bindMobileHoldButton(ui.mBtnKick, () => performKickAttack());
 bindMobileHoldButton(ui.mBtnSprint, () => { keys['ShiftLeft'] = true; }, () => { keys['ShiftLeft'] = false; });
 bindMobileHoldButton(ui.mBtnEnter, () => handleEnterExitVehicle());
 bindMobileHoldButton(ui.mBtnClimb, () => { keys['Space'] = true; }, () => { keys['Space'] = false; });
 bindMobileHoldButton(ui.mBtnDesc, () => { keys['ShiftLeft'] = true; }, () => { keys['ShiftLeft'] = false; });
+bindMobileHoldButton(ui.mBtnLand, () => toggleAircraftLanding());
+if (ui.mBtnLand) ui.mBtnLand.addEventListener('click', () => toggleAircraftLanding());
 
 // --- Window Blur Cleanup ---
 window.addEventListener('blur', () => {
@@ -545,7 +585,7 @@ window.addEventListener('blur', () => {
     aimState.bombAiming = false;
     for (const k in keys) keys[k] = false;
     resetJoystick();
-    [ui.mBtnAttack, ui.mBtnKick, ui.mBtnSprint, ui.mBtnEnter, ui.mBtnClimb, ui.mBtnDesc].forEach(b => {
+    [ui.mBtnE, ui.mBtnB, ui.mBtnV, ui.mBtnJump, ui.mBtnKick, ui.mBtnSprint, ui.mBtnEnter, ui.mBtnClimb, ui.mBtnDesc, ui.mBtnLand].forEach(b => {
         if (b) b.classList.remove('pressed');
     });
     camOrbit.dragging = false;

@@ -220,9 +220,9 @@ export function buildSandDumpyard(city) {
     grp.add(bayRing, beacon, sign);
     city.add(grp);
 
-    state.buildings.push({ x: dx, z: dz - 13, hw: 13.2, hd: 0.6 });
-    state.buildings.push({ x: dx, z: dz + 13, hw: 13.2, hd: 0.6 });
-    state.buildings.push({ x: dx - 13, z: dz, hw: 0.6, hd: 13.2 });
+    state.buildings.push({ x: dx, z: dz - 13, hw: 13.2, hd: 0.6, topY: 4.5 });
+    state.buildings.push({ x: dx, z: dz + 13, hw: 13.2, hd: 0.6, topY: 4.5 });
+    state.buildings.push({ x: dx - 13, z: dz, hw: 0.6, hd: 13.2, topY: 4.5 });
 
     state.sandDumpyard = {
         x: dx + 1.5,

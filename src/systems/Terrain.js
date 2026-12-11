@@ -35,12 +35,6 @@ export function getIslandTerrainHeight(x, z) {
     const smoothShore = tShore * tShore * (3 - 2 * tShore);
     let h = lerp(RIVER_WATER_Y - 1.8, 1.55, smoothShore);
 
-    const inlandFade = clamp(relCoast / 35, 0, 1);
-    const hillNE = Math.exp(-((x - 792) * (x - 792) + (z + 132) * (z + 132)) / 2400) * 5.2;
-    const hillSE = Math.exp(-((x - 825) * (x - 825) + (z - 75) * (z - 75)) / 2600) * 3.8;
-    const micro = (Math.sin(x * 0.045 + z * 0.038) * 0.35 + Math.cos(x * 0.09 - z * 0.07) * 0.16) * inlandFade;
-    h += hillNE + hillSE + micro;
-
     const flattenTo = (targetH, mask) => {
         h = lerp(h, targetH, clamp(mask, 0, 1));
     };
@@ -68,7 +62,7 @@ export function getIslandTerrainHeight(x, z) {
     }
     const dMansion = Math.hypot(x - 792, z + 132);
     if (dMansion < 26) {
-        flattenTo(6.4, (1 - clamp((dMansion - 14) / 12, 0, 1)) * 0.96);
+        flattenTo(1.55, (1 - clamp((dMansion - 14) / 12, 0, 1)) * 0.96);
     }
     const flatPads = [
         { px: 760, pz: 78, r: 22, y: 1.6 },
@@ -88,10 +82,10 @@ export function getIslandTerrainHeight(x, z) {
 }
 
 export function getWestIslandCoastRadius(ang) {
-    return 162.0
-        + Math.cos(ang * 2.0 + 0.4) * 16.0
-        + Math.sin(ang * 4.0 - 0.7) * 10.0
-        + Math.cos(ang * 6.0 + 1.2) * 5.0;
+    return 218.0
+        + Math.cos(ang * 2.0 + 0.4) * 18.0
+        + Math.sin(ang * 4.0 - 0.7) * 11.0
+        + Math.cos(ang * 6.0 + 1.2) * 5.5;
 }
 
 export function getWestIslandTerrainHeight(x, z) {
@@ -105,29 +99,28 @@ export function getWestIslandTerrainHeight(x, z) {
 
     const tShore = clamp((relCoast + 22) / 44, 0, 1);
     const smoothShore = tShore * tShore * (3 - 2 * tShore);
-    let h = lerp(RIVER_WATER_Y - 2.0, 2.2, smoothShore);
+    let h = lerp(RIVER_WATER_Y - 2.0, 2.1, smoothShore);
 
-    const inlandFade = clamp(relCoast / 30, 0, 1);
-    const fortBluff = Math.exp(-((x + 740) * (x + 740) + (z - 120) * (z - 120)) / 2200) * 5.8;
-    const windRidge = Math.exp(-((x + 720) * (x + 720) + (z + 60) * (z + 60)) / 2500) * 4.4;
-    const micro = (Math.cos(x * 0.05 - z * 0.04) * 0.4 + Math.sin(x * 0.1 + z * 0.08) * 0.18) * inlandFade;
-    h += fortBluff + windRidge + micro;
-
-    if (x >= -790 && x <= -492 && Math.abs(z - WEST_BRIDGE_Z) < 10) {
-        const m = 1 - clamp((Math.abs(z - WEST_BRIDGE_Z) - 5.2) / 4.8, 0, 1);
+    if (x >= -865 && x <= -492 && Math.abs(z - WEST_BRIDGE_Z) < 10.5) {
+        const m = 1 - clamp((Math.abs(z - WEST_BRIDGE_Z) - 5.2) / 5.3, 0, 1);
+        h = lerp(h, 2.1, m * 0.96);
+    }
+    if (z >= -155 && z <= 215 && Math.abs(x + 620) < 10) {
+        const m = 1 - clamp((Math.abs(x + 620) - 4.8) / 5.2, 0, 1);
         h = lerp(h, 2.1, m * 0.95);
     }
-    if (z >= -105 && z <= 155 && Math.abs(x + 620) < 9.5) {
-        const m = 1 - clamp((Math.abs(x + 620) - 4.8) / 4.7, 0, 1);
-        h = lerp(h, 2.1, m * 0.94);
+    if (z >= -115 && z <= 185 && Math.abs(x + 755) < 9.5) {
+        const m = 1 - clamp((Math.abs(x + 755) - 4.5) / 5.0, 0, 1);
+        h = lerp(h, 2.1, m * 0.95);
     }
     const pads = [
-        { px: -740, pz: 120, r: 22, y: 7.4 },
-        { px: -720, pz: -60, r: 24, y: 6.2 },
+        { px: -740, pz: 120, r: 22, y: 2.1 },
+        { px: -720, pz: -60, r: 24, y: 2.1 },
         { px: -535, pz: -20, r: 24, y: 1.6 },
         { px: -560, pz: 115, r: 22, y: 1.4 },
         { px: -795, pz: 30, r: 18, y: 2.0 },
-        { px: -625, pz: 10, r: 18, y: 2.1 }
+        { px: -625, pz: 10, r: 18, y: 2.1 },
+        { px: -675, pz: 178, r: 22, y: 2.1 }
     ];
     for (const fp of pads) {
         const dp = Math.hypot(x - fp.px, z - fp.pz);

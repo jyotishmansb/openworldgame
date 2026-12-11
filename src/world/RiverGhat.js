@@ -412,9 +412,13 @@ export function buildRiverSandGhat(city) {
         );
         ring.rotation.x = -Math.PI / 2;
         ring.position.set(d.x, 0.16, d.z);
-        const sign = makeSignSprite(d.label, d.type === 'BLACK_MARKET' ? '#c2410c' : '#0e7490', '#ffffff');
-        sign.position.set(d.x, 5.6, d.z);
-        city.add(ring, sign);
+        city.add(ring);
+        let sign = null;
+        if (d.id !== 'godown') {
+            sign = makeSignSprite(d.label, d.type === 'BLACK_MARKET' ? '#c2410c' : '#0e7490', '#ffffff');
+            sign.position.set(d.x, 5.6, d.z);
+            city.add(sign);
+        }
         state.sandDropoffs.push({ ...d, ring, sign, r: 9.5 });
     });
 }

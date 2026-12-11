@@ -13,6 +13,12 @@ import { pointInsideBuilding } from '../systems/Collision.js';
 import { canStartMission } from '../police/WantedSystem.js';
 import { engine, state } from '../core/State.js';
 
+const PAPER_ALLOWED_VEHICLES = new Set(['car', 'police', 'taxi', 'ambassador', 'sport', 'truck', 'tipper', 'bus', 'jcb']);
+
+function isAllowedPaperVehicle(p) {
+    return !!(p && p.vehicle && !p.aircraft && PAPER_ALLOWED_VEHICLES.has(p.vehicle.kind));
+}
+
 export const MEDIA_INCIDENT_WEIGHTS = {
     MINOR_COLLISION: 5,
     MAJOR_COLLISION: 15,
@@ -175,8 +181,8 @@ export function buildPaperLeakSites(city) {
     });
 
     const pressBbTex = makeBillboardTexture('STATE PRINTING PRESS', 'CONFIDENTIAL • EXAM PAPERS', '#4c1d95', '#fef08a');
-    const pressBoard = new THREE.Mesh(new THREE.BoxGeometry(7.6, 1.65, 0.2), new THREE.MeshLambertMaterial({ map: pressBbTex }));
-    pressBoard.position.set(0, 5.7, -1.85);
+    const pressBoard = new THREE.Mesh(new THREE.BoxGeometry(10.4, 2.35, 0.24), new THREE.MeshLambertMaterial({ map: pressBbTex }));
+    pressBoard.position.set(0, 6.05, -1.85);
 
     [-4.3, -3.1].forEach((rx, idx) => {
         const pallet = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.16, 1.6), mats.wood);
@@ -213,8 +219,9 @@ export function buildPaperLeakSites(city) {
     const paperBundle = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.55, 0.9), new THREE.MeshLambertMaterial({ color: '#f8fafc' }));
     paperBundle.position.set(0, 1.18, 3.5);
 
-    const pressSign = makeSignSprite('🖨️ EXAM PRINTING PRESS (PAPER LEAK)', '#7c3aed', '#fef08a');
-    mountSignOnPole(pGrp, pressSign, 0, 10.6, -2.1, 9.6);
+    const pressSign = makeSignSprite('🖨️ PRINTING PRESS', '#7c3aed', '#fef08a');
+    pressSign.scale.multiplyScalar(1.45);
+    mountSignOnPole(pGrp, pressSign, 0, 11.2, -2.1, 10.2);
 
     pGrp.add(pressPlinth, loadingApron, pressBody, pressWainscot, pressBand, pressGoldTrim, pressRoof, shutter, dockCanopy, dockCanopyTrim, pressBoard, pressRing, crate, paperBundle);
     city.add(pGrp);
@@ -508,7 +515,8 @@ export function startPaperLeakMission() {
         incidentCooldowns: new Map(),
         lastReason: 'Secret deal exposed by public witnesses!',
         lastMedWarn: false,
-        lastHighWarn: false
+        lastHighWarn: false,
+        arrivedInCar: false
     };
 
     spawnCollectorAt(loc);
@@ -771,6 +779,10 @@ export function tryStartOrDeliverPaperLeak() {
 
     if (!state.paperLeak) {
         if (dist2D(px, pz, ps.pressX, ps.pressZ) < ps.pressR) {
+            if (!isAllowedPaperVehicle(p)) {
+                showToast('🚗 Paper Leak requires a Car or Truck! (No walking, cycle, or motorbike)', '#f87171');
+                return true;
+            }
             startPaperLeakMission();
             return true;
         }
@@ -781,7 +793,15 @@ export function tryStartOrDeliverPaperLeak() {
     const loc = pl.collectorLoc;
     if (dist2D(px, pz, loc.x, loc.z) < 9.0) {
         if (p.vehicle || p.aircraft) {
+            if (!isAllowedPaperVehicle(p)) {
+                showToast('🚗 Use a Car or Truck for Paper Leak, then park & exit [F]!', '#f87171');
+                return true;
+            }
             showToast('🚗 Park & Exit [F] to hand over papers on foot!', '#facc15');
+            return true;
+        }
+        if (!pl.arrivedInCar) {
+            showToast('🚗 Bring a Car or Truck to the Collector first!', '#f87171');
             return true;
         }
         if (!pl.collectorReady) {
@@ -794,9 +814,9 @@ export function tryStartOrDeliverPaperLeak() {
         sfx.cash();
         showPaperPhoneCall('Collector: "Finally, you made it. Papers laaye ho? Yeh lo tumhara paisa!"');
         if (pl.mediaAttention >= 50) {
-            finishPaperLeakMission('MESSY', 'Papers handed over, but media heat cut your payout!', 25000);
+            finishPaperLeakMission('MESSY', 'Papers handed over, but media heat cut your payout!', 5000);
         } else {
-            finishPaperLeakMission('PERFECT', 'Collector: "Jaldi do, koi dekhne se pehle. Yeh lo tumhara paisa!"', 45000);
+            finishPaperLeakMission('PERFECT', 'Collector: "Jaldi do, koi dekhne se pehle. Yeh lo tumhara paisa!"', 5000);
         }
         return true;
     }
@@ -817,10 +837,16 @@ export function updatePaperLeakMission(dt) {
 
         if (ui.paperPromptPill) {
             if (dist2D(px, pz, ps.pressX, ps.pressZ) < ps.pressR) {
-                ui.paperPromptPill.textContent = '🖨️ Steal Exam Papers! [E] or Tap to Start PAPER LEAK';
+                if (isAllowedPaperVehicle(p)) {
+                    ui.paperPromptPill.textContent = '🖨️ Steal Exam Papers! [E] or Tap to Start PAPER LEAK';
+                    ui.paperPromptPill.classList.remove('insufficient');
+                } else {
+                    ui.paperPromptPill.textContent = '🚗 Need a Car or Truck to Start PAPER LEAK!';
+                    ui.paperPromptPill.classList.add('insufficient');
+                }
                 ui.paperPromptPill.classList.add('visible');
             } else {
-                ui.paperPromptPill.classList.remove('visible');
+                ui.paperPromptPill.classList.remove('visible', 'insufficient');
             }
         }
         return;
@@ -1001,14 +1027,29 @@ export function updatePaperLeakMission(dt) {
         setNews('MEDIA ALERT: Suspicious vehicle spotted near Printing Press!');
     }
 
+    if (distMeet < 16.0 && isAllowedPaperVehicle(p)) {
+        pl.arrivedInCar = true;
+    }
+
     if (ui.paperPromptPill) {
         if (distMeet < ((p.vehicle || p.aircraft) ? 13.0 : 9.0)) {
-            ui.paperPromptPill.textContent = (p.vehicle || p.aircraft)
-                ? '🚗 Park & Exit [F] to Hand Over Papers!'
-                : '🤝 [E] HAND OVER PAPERS';
+            if (p.vehicle || p.aircraft) {
+                ui.paperPromptPill.textContent = isAllowedPaperVehicle(p)
+                    ? '🚗 Park & Exit [F] to Hand Over Papers!'
+                    : '🚫 Need a Car or Truck (Not Cycle/Bike/Air)!';
+                ui.paperPromptPill.classList.toggle('insufficient', !isAllowedPaperVehicle(p));
+            } else {
+                ui.paperPromptPill.textContent = pl.arrivedInCar
+                    ? '🤝 [E] HAND OVER PAPERS'
+                    : '🚗 Bring a Car or Truck Here First!';
+                ui.paperPromptPill.classList.toggle('insufficient', !pl.arrivedInCar);
+            }
             ui.paperPromptPill.classList.add('visible');
+        } else if ((p.vehicle && !isAllowedPaperVehicle(p)) || p.aircraft) {
+            ui.paperPromptPill.textContent = '🚫 Paper Leak requires a Car or Truck!';
+            ui.paperPromptPill.classList.add('visible', 'insufficient');
         } else {
-            ui.paperPromptPill.classList.remove('visible');
+            ui.paperPromptPill.classList.remove('visible', 'insufficient');
         }
     }
 
