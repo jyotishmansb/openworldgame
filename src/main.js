@@ -313,6 +313,46 @@ ui.playBtn.addEventListener('click', () => {
     startNewCampaign();
 });
 
+const supportDevBtn = document.getElementById('supportDevBtn');
+const supportDevModal = document.getElementById('supportDevModal');
+const closeSupportDevBtn = document.getElementById('closeSupportDevBtn');
+const copyUpiBtn = document.getElementById('copyUpiBtn');
+const upiIdText = document.getElementById('upiIdText');
+const upiQrImg = document.getElementById('upiQrImg');
+if (upiQrImg && upiIdText) {
+    const upi = upiIdText.textContent.trim();
+    if (upi) {
+        const upiUri = `upi://pay?pa=${encodeURIComponent(upi)}&pn=${encodeURIComponent('GundaRaj Dev')}&cu=INR`;
+        const enc = encodeURIComponent(upiUri);
+        upiQrImg.src = `https://api.qrserver.com/v1/create-qr-code/?size=210x210&data=${enc}`;
+        upiQrImg.onerror = () => {
+            if (!upiQrImg.dataset.fallback) {
+                upiQrImg.dataset.fallback = '1';
+                upiQrImg.src = `https://quickchart.io/qr?size=210&text=${enc}`;
+            }
+        };
+    }
+}
+if (supportDevBtn && supportDevModal) {
+    supportDevBtn.addEventListener('click', () => supportDevModal.classList.remove('hidden'));
+    if (closeSupportDevBtn) {
+        closeSupportDevBtn.addEventListener('click', () => supportDevModal.classList.add('hidden'));
+    }
+    supportDevModal.addEventListener('click', (e) => {
+        if (e.target === supportDevModal) supportDevModal.classList.add('hidden');
+    });
+}
+if (copyUpiBtn && upiIdText) {
+    copyUpiBtn.addEventListener('click', () => {
+        const upi = upiIdText.textContent.trim();
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(upi).catch(() => {});
+        }
+        copyUpiBtn.textContent = '✓ Copied';
+        setTimeout(() => { copyUpiBtn.textContent = 'Copy'; }, 1500);
+    });
+}
+
 ui.resumeBtn.addEventListener('click', () => {
     if (state.mode === 'PAUSED') state.mode = 'PLAYING';
     ui.helpModal.classList.add('hidden');

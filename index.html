@@ -260,6 +260,32 @@
                     <button class="gunda-cta" id="playBtn" type="button">START</button>
                 </footer>
             </div>
+            <div class="gunda-footer-links">
+                <a class="gunda-made-by" href="https://x.com/Jyotishman2u" target="_blank"
+                    rel="noopener noreferrer">Made by 𝕏</a>
+                <button class="gunda-support-btn" id="supportDevBtn" type="button">☕ Support Dev</button>
+            </div>
+        </div>
+
+        <!-- SUPPORT DEV (UPI QR) MODAL -->
+        <div class="modal-bg hidden" id="supportDevModal">
+            <div class="modal-card support-dev-card" style="max-width:360px;">
+                <h2 style="margin:0 0 6px; font-weight:900;">☕ Support the Developer</h2>
+                <p style="margin:0 0 12px; font-size:0.86rem; color:#cbd5e1;">Scan this UPI QR code with GPay, PhonePe,
+                    or Paytm</p>
+                <div class="upi-qr-box">
+                    <img id="upiQrImg"
+                        src="https://api.qrserver.com/v1/create-qr-code/?size=210x210&data=upi%3A%2F%2Fpay%3Fpa%3Djyotishmansb4u-1%40oksbi%26pn%3DGundaRaj%2520Dev%26cu%3DINR"
+                        alt="UPI QR Code" width="210" height="210" />
+                </div>
+                <div class="upi-id-row">
+                    <span>UPI ID: <b id="upiIdText">jyotishmansb4u-1@oksbi</b></span>
+                    <button class="upi-copy-btn" id="copyUpiBtn" type="button">Copy</button>
+                </div>
+                <div style="display:flex; justify-content:center; margin-top:12px;">
+                    <button class="cta" id="closeSupportDevBtn" type="button">CLOSE</button>
+                </div>
+            </div>
         </div>
 
         <!-- HELP / PAUSE MODAL -->
