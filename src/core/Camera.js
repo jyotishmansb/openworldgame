@@ -15,6 +15,13 @@ export function updateCamera(dt, px, py, pz) {
         _tmpV3A.set(sk.x + Math.sin(ang) * 74 + sx, sk.baseY + 42 + sy, sk.z - Math.cos(ang) * 74);
         camera.position.lerp(_tmpV3A, Math.min(1, dt * 3.5));
         camera.lookAt(sk.x, Math.max(sk.baseY + 6, sk.group.position.y + 22), sk.z);
+    } else if (p && p.aircraft && (p.aircraft.crashing || p.aircraft.dead)) {
+        const a = p.aircraft;
+        const ang = a.yaw + 0.65 + (a.crashTimer || 0) * 0.45;
+        const minH = sampleFlyoverSurface(a.x, a.z, a.y).h + 10;
+        _tmpV3A.set(a.x - Math.sin(ang) * 26 + sx, Math.max(a.y + 10, minH) + sy, a.z - Math.cos(ang) * 26);
+        camera.position.lerp(_tmpV3A, Math.min(1, dt * 3.5));
+        camera.lookAt(a.x, a.y + 1.5, a.z);
     } else if (state.camMode === 2) {
         const tx = px + 24 * z + sx;
         const ty = py + 44 * z + sy;

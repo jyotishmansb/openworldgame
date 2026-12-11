@@ -262,18 +262,10 @@ function explodeAircraft(a) {
     if (idx !== -1) state.aircraft.splice(idx, 1);
 
     if (p && p.aircraft === a) {
-        if (!a._hitSkyscraper) {
-            if (p.rig && p.rig.root) {
-                if (p.rig.root.parent !== scene) scene.add(p.rig.root);
-                p.rig.root.visible = true;
-                resetHumanRigPose(p.rig);
-            }
-            p.aircraft = null;
-        }
         p.hp = 0;
         p.invuln = 6.5;
         showToast(`💥 ${sp.name} crashed in flames!`, '#ef4444');
-        const delayMs = a._hitSkyscraper ? 5600 : 1800;
+        const delayMs = a._hitSkyscraper ? 5600 : 2500;
         setTimeout(() => {
             if (state.mode === 'PLAYING') triggerRecovery('WASTED');
         }, delayMs);
@@ -440,9 +432,9 @@ export function updatePlayerFlying(dt, a) {
 
     a.x = clamp(a.x + a.vx * dt, WORLD_WEST - 120, WORLD_EAST + 120);
     a.z = clamp(a.z + a.vz * dt, -WORLD_HALF - 120, WORLD_HALF + 120);
-    const maxAlt = 95;
-    if (a.y > 85 && a.vy > 0) {
-        a.vy *= Math.max(0, 1 - (a.y - 85) / 10);
+    const maxAlt = 65;
+    if (a.y > 58 && a.vy > 0) {
+        a.vy *= Math.max(0, 1 - (a.y - 58) / 7);
     }
     a.y = clamp(a.y + a.vy * dt, groundY, maxAlt);
 

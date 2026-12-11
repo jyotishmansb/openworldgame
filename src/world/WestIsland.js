@@ -728,6 +728,78 @@ function buildWestIslandSkyscraper(parent, sx, sz) {
     });
 
     parent.add(bGrp);
+
+    // Perimeter boundary compound around the skyscraper (36m x 36m courtyard with north entrance gate)
+    const compoundGrp = new THREE.Group();
+    compoundGrp.position.set(sx, baseY, sz);
+    const plazaMat = new THREE.MeshStandardMaterial({ color: '#94a3b8', roughness: 0.85 });
+    const driveMat = new THREE.MeshStandardMaterial({ color: '#334155', roughness: 0.82 });
+    const wallMat = new THREE.MeshStandardMaterial({ color: '#e2e8f0', roughness: 0.75 });
+    const copingMat = new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.45, metalness: 0.4 });
+    const gateLightMat = new THREE.MeshBasicMaterial({ color: '#fde047' });
+
+    const plaza = new THREE.Mesh(new THREE.BoxGeometry(36, 0.14, 36), plazaMat);
+    plaza.position.y = 0.04;
+    plaza.receiveShadow = true;
+    const driveApron = new THREE.Mesh(new THREE.BoxGeometry(8.2, 0.16, 9.5), driveMat);
+    driveApron.position.set(0, 0.05, -13.6);
+    driveApron.receiveShadow = true;
+    compoundGrp.add(plaza, driveApron);
+
+    const addCompoundWall = (wx, wz, lenX, lenZ) => {
+        const wall = new THREE.Mesh(new THREE.BoxGeometry(lenX, 2.3, lenZ), wallMat);
+        wall.position.set(wx, 1.15, wz);
+        wall.castShadow = true;
+        wall.receiveShadow = true;
+        const cap = new THREE.Mesh(new THREE.BoxGeometry(lenX + 0.16, 0.22, lenZ + 0.16), copingMat);
+        cap.position.set(wx, 2.4, wz);
+        compoundGrp.add(wall, cap);
+    };
+    addCompoundWall(18, 0, 0.65, 36.6);   // East wall
+    addCompoundWall(-18, 0, 0.65, 36.6);  // West wall
+    addCompoundWall(0, 18, 36.6, 0.65);   // South wall
+    addCompoundWall(-11.2, -18, 14.2, 0.65); // North-West wall
+    addCompoundWall(11.2, -18, 14.2, 0.65);  // North-East wall
+
+    // Corner & entrance gate pillars
+    const pillarPts = [
+        [-18, -18], [18, -18], [-18, 18], [18, 18],
+        [-4.2, -18], [4.2, -18]
+    ];
+    pillarPts.forEach(([px, pz], idx) => {
+        const pil = new THREE.Mesh(new THREE.BoxGeometry(1.15, 2.9, 1.15), wallMat);
+        pil.position.set(px, 1.45, pz);
+        pil.castShadow = true;
+        const pCap = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.24, 1.35), copingMat);
+        pCap.position.set(px, 3.0, pz);
+        compoundGrp.add(pil, pCap);
+        if (idx >= 4) {
+            const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.28, 8, 6), gateLightMat);
+            lamp.position.set(px, 3.32, pz);
+            compoundGrp.add(lamp);
+        }
+    });
+
+    // Security guard cabin inside north gate
+    const cabin = new THREE.Mesh(new THREE.BoxGeometry(2.2, 2.5, 2.2), steelTrimMat);
+    cabin.position.set(-6.2, 1.25, -14.8);
+    cabin.castShadow = true;
+    const cabinWin = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.9, 0.12), cyanGlowMat);
+    cabinWin.position.set(-6.2, 1.55, -13.68);
+    const cabinRoof = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.22, 2.6), podiumMat);
+    cabinRoof.position.set(-6.2, 2.6, -14.8);
+    compoundGrp.add(cabin, cabinWin, cabinRoof);
+
+    parent.add(compoundGrp);
+    state.buildings.push(
+        { x: sx + 18, z: sz, hw: 0.55, hd: 18.4, topY: baseY + 2.6 },
+        { x: sx - 18, z: sz, hw: 0.55, hd: 18.4, topY: baseY + 2.6 },
+        { x: sx, z: sz + 18, hw: 18.4, hd: 0.55, topY: baseY + 2.6 },
+        { x: sx - 11.2, z: sz - 18, hw: 7.2, hd: 0.55, topY: baseY + 2.6 },
+        { x: sx + 11.2, z: sz - 18, hw: 7.2, hd: 0.55, topY: baseY + 2.6 },
+        { x: sx - 6.2, z: sz - 14.8, hw: 1.2, hd: 1.2, topY: baseY + 2.7 }
+    );
+
     const skCollider = { x: sx, z: sz, hw: 9.2, hd: 9.2, topY: baseY + 54.5, isWestSkyscraper: true };
     state.buildings.push(skCollider);
     // Register rooftop helipad as a walkable & landable surface
@@ -1498,7 +1570,7 @@ function collideTrainCarWithWorld(c, p, allowDerail) {
         ent.x += wx * push;
         ent.z += wz * push;
 
-        // Moving train throws player away and kills them (unless derailing with high-speed truck/JCB)
+        // Moving train throws player away: fatal on foot, or ejects with HP loss when driving
         if (allowDerail && p && !p._trainHitKill && (ent === p || (isVeh && p.vehicle === ent))) {
             if (isVeh) {
                 p.vehicle = null;
@@ -1511,6 +1583,7 @@ function collideTrainCarWithWorld(c, p, allowDerail) {
                 }
             }
             p._trainHitKill = true;
+            p._trainHitFatal = !isVeh;
             p._trainHitTimer = 0;
             p.parachute = false;
             if (p.parachuteMesh) p.parachuteMesh.visible = false;
@@ -1520,12 +1593,24 @@ function collideTrainCarWithWorld(c, p, allowDerail) {
             p.vx = wx * 22 + Math.sin(c.yaw) * 14;
             p.vz = wz * 22 + Math.cos(c.yaw) * 14;
             p.vy = 13.5;
-            p.hp = 0;
-            sfx.crash(true);
-            state.shake = Math.max(state.shake, 0.9);
-            spawnBurst(p.x, p.y + 0.6, p.z, '#ef4444', 18, 12, 0.5);
-            spawnComicPopup(p.x, p.y + 2.2, p.z, '🚂💥 HIT BY TRAIN!', '#ef4444');
-            showToast('🚂💥 Hit by the train!', '#ef4444');
+            if (isVeh) {
+                const hpLoss = 30;
+                p.hp = Math.max(1, p.hp - hpLoss);
+                p.lastHurtAt = state.time || 0;
+                p.invuln = 1.8;
+                sfx.crash(true);
+                state.shake = Math.max(state.shake, 0.8);
+                spawnBurst(p.x, p.y + 0.6, p.z, '#f97316', 16, 12, 0.5);
+                spawnComicPopup(p.x, p.y + 2.2, p.z, `🚂💥 THROWN OUT! -${hpLoss} HP`, '#f97316');
+                showToast(`🚂💥 Vehicle hit the train! Thrown out (-${hpLoss} HP)`, '#f97316');
+            } else {
+                p.hp = 0;
+                sfx.crash(true);
+                state.shake = Math.max(state.shake, 0.9);
+                spawnBurst(p.x, p.y + 0.6, p.z, '#ef4444', 18, 12, 0.5);
+                spawnComicPopup(p.x, p.y + 2.2, p.z, '🚂💥 HIT BY TRAIN!', '#ef4444');
+                showToast('🚂💥 Hit by the train!', '#ef4444');
+            }
             return;
         }
 

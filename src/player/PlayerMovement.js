@@ -166,9 +166,12 @@ export function updatePlayerOnFoot(dt) {
         }
         if ((p.y <= surf.h && p._trainHitTimer > 0.25) || p._trainHitTimer >= 1.35) {
             p.y = surf.h;
+            p.vx = 0; p.vy = 0; p.vz = 0;
+            const isFatal = !!p._trainHitFatal;
             p._trainHitKill = false;
+            p._trainHitFatal = false;
             if (p.rig && p.rig.root) p.rig.root.rotation.set(0, p.yaw, 0);
-            triggerRecovery('WASTED');
+            if (isFatal) triggerRecovery('WASTED');
         }
         return;
     }

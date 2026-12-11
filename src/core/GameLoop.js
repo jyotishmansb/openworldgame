@@ -88,11 +88,11 @@ export function updateSimulation(dt) {
             if (d < bestD) { bestD = d; state.nearVeh = v; }
         }
     }
-    if (p.aircraft) {
-        const ctrlHint = p.aircraft.spec.isHeli ? 'W/S Move • A/D Turn • Space/C Alt • [L] Land' : 'W/S Throttle • A/D Turn • Space/C Pitch • [L] Land';
+    if (p.aircraft && !p.aircraft.crashing && !p.aircraft.dead) {
+        const ctrlHint = p.aircraft.spec.isHeli ? 'W/S Move • A/D Turn • Space Up • [shift] Down • [L] Land' : 'W/S move • A/D Turn • Space Up • Shift Down • [L] Land';
         ui.enterPill.textContent = `${p.aircraft.spec.icon} ${ctrlHint} • [F] Exit`;
         ui.enterPill.classList.add('visible');
-    } else if (state.nearAircraft) {
+    } else if (!p.aircraft && state.nearAircraft) {
         ui.enterPill.textContent = `${state.nearAircraft.spec.icon} [F] Fly ${state.nearAircraft.spec.name}`;
         ui.enterPill.classList.add('visible');
     } else if (p.vehicle) {
