@@ -7,7 +7,7 @@ import { makeGroundTexture, makeHazardTexture, makeTruckBackTexture } from '../u
 export function initThree() {
     const isMobileTouch = !!(window.matchMedia && window.matchMedia('(hover: none) and (pointer: coarse)').matches);
     const renderer = new THREE.WebGLRenderer({ canvas: webglCanvas, antialias: !isMobileTouch, powerPreference: 'high-performance' });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobileTouch ? 1.0 : 1.25));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobileTouch ? 1.75 : 1.25));
     renderer.setSize(window.innerWidth, window.innerHeight);
     renderer.shadowMap.enabled = !isMobileTouch;
     renderer.shadowMap.type = THREE.PCFShadowMap;
